@@ -17,7 +17,7 @@ function LegalLayout({ title, children }: { title: string; children: ReactNode }
     <div className="legal-page">
       <header className="topbar">
         <Link href="/" className="brand">
-          <img src="/favicon.png" alt="" width={32} height={32} />
+          <img src="/favicon.svg" alt="" width={32} height={32} />
           <span>Quittah</span>
         </Link>
       </header>

@@ -69,7 +69,7 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <Link href="/" className="brand">
-          <img src="/favicon.png" alt="" width={32} height={32} />
+          <img src="/favicon.svg" alt="" width={32} height={32} />
           <span>Quittah</span>
         </Link>
         <nav className="topnav">
