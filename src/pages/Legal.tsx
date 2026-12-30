@@ -77,7 +77,7 @@ export function PrivacyPage() {
           only that you logged the activity and when, never amounts, substances, medication names, partners, or notes.
         </li>
         <li>
-          <strong>Logged days</strong>: which days you’ve logged at least one activity for, used for the missed-day penalty.
+          <strong>Logged days</strong>: which days you’ve logged at least one activity for, used to decide whether to send a reminder.
         </li>
         <li>
           <strong>Your timezone</strong>, used to decide when your days and weeks begin and end.
@@ -100,7 +100,7 @@ export function PrivacyPage() {
       <h2>How we use it</h2>
       <ul>
         <li>To sign you in and keep you signed in.</li>
-        <li>To calculate your daily and weekly scores, including missed-day penalties.</li>
+        <li>To calculate your daily and weekly scores.</li>
         <li>To show league leaderboards and keep them updated in real time.</li>
         <li>
           To email you a reminder when a day isn’t logged yet: at 8:30pm if today isn’t logged, and at 9am if yesterday

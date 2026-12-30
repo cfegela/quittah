@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { MISSED_DAY_PENALTY } from "../shared/rules";
 import { addDays, isLocked } from "../shared/week";
 import type { AppEnv, Env } from "./env";
 
@@ -132,7 +131,7 @@ export function reminderEmail(user: Pick<Candidate, "name" | "email" | "unsubscr
   const lead =
     kind === "evening"
       ? "You haven’t logged today yet. Take a few seconds to record your day."
-      : `Yesterday still isn’t logged. Log it before noon today to avoid the ${MISSED_DAY_PENALTY}-point penalty.`;
+      : "Yesterday still isn’t logged. You can add to it until noon today.";
   const button = kind === "evening" ? "Log today" : "Log yesterday";
 
   const text = `Hi ${first},

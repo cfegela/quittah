@@ -19,10 +19,9 @@ A gamified harm reduction app. Players start each week with 500 points, log thei
 | Sleep 8 hours | +50 | 1 |
 | Eat a salad | +25 | 1 |
 | Sexual activity | +50 | 1 |
-| Day not logged by noon the next day | −100 | — |
 
 - Weeks run Monday 00:00:00 to Sunday 23:59:59 in each player's own timezone.
-- A day is "logged" once the player records at least one activity. Each day stays editable until noon the next day, then locks. A day with nothing logged costs 100 points.
+- Each day stays editable until noon the next day, then locks. There is no penalty for a day left blank; reminder emails nudge players instead.
 - Scores can go negative. Everything is on the honor system.
 - A player has one weekly score that counts in every league they're in. Someone joining mid-week starts with the full 500, and days before they joined are never penalized.
 - Leaderboards show totals only (this week and last week), never individual activities.
@@ -33,7 +32,7 @@ The rules live in `shared/rules.ts` and `shared/week.ts`. The worker and the UI 
 
 - **Cloudflare Workers** with [Hono](https://hono.dev) for the API (`worker/`), plus static assets for the React SPA (`src/`).
 - **D1** for users, sessions, entries, check-ins and leagues (`migrations/`). Scores are computed from the entry log on read, so rule changes apply consistently and no stored totals can drift.
-- **Durable Objects**: one `LeagueRoom` per league holds the leaderboard WebSockets (hibernatable) and tells clients to refetch whenever a member logs something. Clients also refetch every 5 minutes and when the tab regains focus, so noon penalties show up without anyone logging.
+- **Durable Objects**: one `LeagueRoom` per league holds the leaderboard WebSockets (hibernatable) and tells clients to refetch whenever a member logs something. Clients also refetch every 5 minutes and when the tab regains focus, as a safety net.
 - **Google sign-in** via OAuth 2.0 / OpenID Connect, with HttpOnly session cookies (SHA-256-hashed tokens in D1).
 - Built and deployed with the [`cf` CLI](https://developers.cloudflare.com/cf/) and the Cloudflare Vite plugin. Configuration is in `cloudflare.config.ts`.
 

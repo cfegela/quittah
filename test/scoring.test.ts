@@ -69,7 +69,7 @@ describe("summarizeWeek", () => {
     ]);
   });
 
-  it("penalizes missed days once they lock", () => {
+  it("scores a blank day as 0 once it locks, with no penalty", () => {
     const now = { date: "2026-12-30", hour: 13 };
     const w = summarizeWeek(
       start,
@@ -80,11 +80,11 @@ describe("summarizeWeek", () => {
       },
       now,
     );
-    // Mon done (+25), Tue missed (−100), Wed open.
+    // Mon done (+25), Tue locked with nothing logged (0), Wed open.
     expect(w.days[0].status).toBe("done");
-    expect(w.days[1].status).toBe("missed");
+    expect(w.days[1].status).toBe("unlogged");
     expect(w.days[2].status).toBe("open");
-    expect(w.total).toBe(500 + 25 - 100);
+    expect(w.total).toBe(500 + 25);
   });
 
   it("keeps yesterday open before noon", () => {

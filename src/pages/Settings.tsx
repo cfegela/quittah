@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ACTIVITIES, LOG_DEADLINE_HOUR, MISSED_DAY_PENALTY, WEEKLY_START_POINTS } from "../../shared/rules";
+import { ACTIVITIES, LOG_DEADLINE_HOUR, WEEKLY_START_POINTS } from "../../shared/rules";
 import { api, type Me } from "../api";
 import { Avatar } from "../App";
 import { Link } from "../router";
@@ -104,7 +104,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
           {ACTIVITIES.map((a) => (
             <li key={a.type}>{a.emoji} <strong>{a.label}:</strong> {a.rule}</li>
           ))}
-          <li>⏰ Log at least one activity each day by {LOG_DEADLINE_HOUR === 12 ? "noon" : `${LOG_DEADLINE_HOUR}:00`} the next day. Days with nothing logged cost <strong>{MISSED_DAY_PENALTY}</strong> points.</li>
+          <li>⏰ Each day stays open for logging until {LOG_DEADLINE_HOUR === 12 ? "noon" : `${LOG_DEADLINE_HOUR}:00`} the next day.</li>
           <li>🤝 It's all on the honor system.</li>
         </ul>
       </section>

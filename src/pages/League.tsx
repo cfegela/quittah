@@ -3,7 +3,7 @@ import { api, ApiError, type LeagueView, type Me } from "../api";
 import { Avatar } from "../App";
 import { Link, navigate } from "../router";
 
-const POLL_MS = 5 * 60 * 1000; // Catch noon penalties even if nobody logs.
+const POLL_MS = 5 * 60 * 1000; // Safety net in case the live connection misses an update.
 
 export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () => Promise<void> }) {
   const [view, setView] = useState<LeagueView | null>(null);

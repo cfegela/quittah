@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ACTIVITIES, ACTIVITY_GROUPS, MISSED_DAY_PENALTY, WEEKLY_START_POINTS, pointsFor, type ActivityType } from "../../shared/rules";
+import { ACTIVITIES, ACTIVITY_GROUPS, WEEKLY_START_POINTS, pointsFor, type ActivityType } from "../../shared/rules";
 import { addDays, type DaySummary } from "../../shared/week";
 import { api, type Me } from "../api";
 import { formatPoints } from "../App";
@@ -47,7 +47,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
 
       {yesterdayPending && selected === "today" && (
         <button className="banner" onClick={() => setSelected("yesterday")}>
-          <strong>Yesterday isn't logged yet.</strong> Close it out by noon today or lose {MISSED_DAY_PENALTY} points. →
+          <strong>Yesterday isn't logged yet.</strong> You can still add to it until noon today. →
         </button>
       )}
 
@@ -127,7 +127,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
             <span className="pending">{selected === "today" ? "Today" : "Yesterday"} isn’t logged yet.</span>
           )}
           <p className="hint">
-            Log at least one activity by noon the next day. Days with nothing logged cost {MISSED_DAY_PENALTY} points.
+            Each day stays open until noon the next day.
           </p>
         </div>
       </section>
@@ -141,12 +141,11 @@ function WeekStrip({ days, today }: { days: DaySummary[]; today: string }) {
   return (
     <ol className="week-strip">
       {days.map((d, i) => {
-        const net = d.points - d.penalty;
         return (
           <li key={d.date} className={`wday ${d.status} ${d.date === today ? "today" : ""}`} title={dayTitle(d)}>
             <span className="wday-name">{DAY_NAMES[i]}</span>
             <span className="wday-pts">
-              {d.status === "future" || d.status === "before-start" ? "·" : d.status === "missed" ? "✕" : formatPoints(net)}
+              {d.status === "future" || d.status === "before-start" || d.status === "unlogged" ? "·" : formatPoints(d.points)}
             </span>
           </li>
         );
@@ -157,8 +156,8 @@ function WeekStrip({ days, today }: { days: DaySummary[]; today: string }) {
 
 function dayTitle(d: DaySummary): string {
   switch (d.status) {
-    case "missed":
-      return `${d.date}: not logged (−${d.penalty})`;
+    case "unlogged":
+      return `${d.date}: not logged`;
     case "future":
       return d.date;
     case "before-start":

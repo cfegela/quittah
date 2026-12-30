@@ -141,8 +141,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .wday-name { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .wday-pts { font-size: 0.85rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .wday.today { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
-.wday.missed { border-color: rgba(255, 122, 122, 0.5); }
-.wday.missed .wday-pts { color: var(--bad); }
+.wday.unlogged .wday-pts { color: var(--muted); }
 .wday.future, .wday.before-start { opacity: 0.45; }
 .wday.open .wday-pts { color: var(--muted); }
 

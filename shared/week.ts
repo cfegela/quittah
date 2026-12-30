@@ -1,6 +1,5 @@
 import {
   LOG_DEADLINE_HOUR,
-  MISSED_DAY_PENALTY,
   WEEKLY_START_POINTS,
   dayPoints,
   type ActivityType,
@@ -61,14 +60,14 @@ export function canLog(date: string, now: LocalNow): boolean {
   return date <= now.date && !isLocked(date, now);
 }
 
-export type DayStatus = "future" | "before-start" | "open" | "done" | "missed";
+/** "unlogged" = the day locked with nothing logged. It scores 0; there is no penalty. */
+export type DayStatus = "future" | "before-start" | "open" | "done" | "unlogged";
 
 export interface DaySummary {
   date: string;
   counts: DayCounts;
   points: number;
   checkedIn: boolean;
-  penalty: number;
   status: DayStatus;
 }
 
@@ -104,16 +103,13 @@ export function summarizeWeek(start: string, data: PlayerData, now: LocalNow): W
     const points = dayPoints(counts);
     const checkedIn = data.checkins.has(date);
     let status: DayStatus;
-    let penalty = 0;
     if (date > now.date) status = "future";
     else if (date < data.startDate) status = "before-start";
     else if (checkedIn) status = "done";
-    else if (isLocked(date, now)) {
-      status = "missed";
-      penalty = MISSED_DAY_PENALTY;
-    } else status = "open";
-    total += points - penalty;
-    days.push({ date, counts, points, checkedIn, penalty, status });
+    else if (isLocked(date, now)) status = "unlogged";
+    else status = "open";
+    total += points;
+    days.push({ date, counts, points, checkedIn, status });
   }
   return { start, end: addDays(start, 6), days, total };
 }
