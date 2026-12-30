@@ -12,6 +12,11 @@ describe("pointsFor", () => {
     expect(pointsFor("thc", 2)).toBe(0);
     expect(pointsFor("thc", 4)).toBe(-100);
   });
+  it("scores red wine like THC", () => {
+    expect(pointsFor("wine", 1)).toBe(50);
+    expect(pointsFor("wine", 2)).toBe(0);
+    expect(pointsFor("wine", 3)).toBe(-50);
+  });
   it("caps capped activities", () => {
     expect(pointsFor("exercise", 4)).toBe(100);
     expect(pointsFor("exercise", 6)).toBe(100);
@@ -23,8 +28,8 @@ describe("pointsFor", () => {
     expect(pointsFor("meds", 1)).toBe(50);
     expect(pointsFor("sleep", 1)).toBe(50);
   });
-  it("sums a perfect day to 375", () => {
-    expect(dayPoints({ thc: 1, exercise: 4, reading: 2, meds: 1, sleep: 1, salad: 1, sex: 1 })).toBe(375);
+  it("sums a perfect day to 425", () => {
+    expect(dayPoints({ thc: 1, wine: 1, exercise: 4, reading: 2, meds: 1, sleep: 1, salad: 1, sex: 1 })).toBe(425);
   });
 });
 

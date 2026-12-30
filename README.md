@@ -11,6 +11,8 @@ A gamified harm reduction app. Players start each week with 500 points, log thei
 | Restaurant meal | −50 each | 3, then blocked |
 | THC, first use of the day | +50 | — |
 | THC, each use after | −50 each | none |
+| Red wine, first glass of the day | +50 | — |
+| Red wine, each glass after | −50 each | none |
 | Exercise, per 30 min | +25 | 4 (2 hours) |
 | Read a book, per 30 min | +25 | 2 (1 hour) |
 | Take medications | +50 | 1 |
