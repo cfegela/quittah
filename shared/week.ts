@@ -84,7 +84,7 @@ export interface PlayerData {
   startDate: string;
   /** Entries as (date, type) rows. */
   entries: { date: string; type: ActivityType }[];
-  /** Dates the player closed out, either by logging or by "nothing to log". */
+  /** Dates the player logged at least one activity for. */
   checkins: Set<string>;
 }
 

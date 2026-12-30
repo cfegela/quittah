@@ -59,8 +59,8 @@ async function upsertUser(
   profile: { sub: string; email: string; name: string; picture: string | null },
 ): Promise<string> {
   const row = await env.DB.prepare(
-    `INSERT INTO users (id, google_sub, email, name, picture, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO users (id, google_sub, email, name, picture, created_at, unsubscribe_token)
+     VALUES (?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))))
      ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture
      RETURNING id`,
   )

@@ -12,6 +12,7 @@ import {
 } from "../shared/week";
 import { authRoutes, clearSessionCookie, getSessionUserId, randomToken } from "./auth";
 import type { AppEnv, Env } from "./env";
+import { emailRoutes, sendDueReminders } from "./reminders";
 
 export { LeagueRoom } from "./leagueRoom";
 
@@ -19,6 +20,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 interface UserRow {
   id: string;
+  reminders_enabled?: number;
   name: string;
   email: string;
   picture: string | null;
@@ -80,6 +82,7 @@ app.use("*", async (c, next) => {
 });
 
 app.route("/auth", authRoutes);
+app.route("/email", emailRoutes);
 
 const api = new Hono<AppEnv>();
 
@@ -109,7 +112,9 @@ async function meState(env: Env, userId: string) {
   const at = new Date();
   const since = minRelevantDate(at);
   const [userRes, entriesRes, checkinsRes, leaguesRes] = await env.DB.batch([
-    env.DB.prepare("SELECT id, name, email, picture, timezone, start_date FROM users WHERE id = ?").bind(userId),
+    env.DB.prepare(
+      "SELECT id, name, email, picture, timezone, start_date, reminders_enabled FROM users WHERE id = ?",
+    ).bind(userId),
     env.DB.prepare("SELECT user_id, date, type FROM entries WHERE user_id = ? AND date >= ?").bind(userId, since),
     env.DB.prepare("SELECT user_id, date FROM checkins WHERE user_id = ? AND date >= ?").bind(userId, since),
     env.DB.prepare(
@@ -127,7 +132,14 @@ async function meState(env: Env, userId: string) {
   );
   const yesterday = addDays(score.now.date, -1);
   return {
-    user: { id: user.id, name: user.name, email: user.email, picture: user.picture, timezone: user.timezone },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      picture: user.picture,
+      timezone: user.timezone,
+      remindersEnabled: user.reminders_enabled === 1,
+    },
     today: score.now.date,
     yesterdayOpen: user.start_date !== null && yesterday >= user.start_date && canLog(yesterday, score.now),
     yesterday: [...score.week.days, ...score.lastWeekSummary.days].find((d) => d.date === yesterday)!,
@@ -194,15 +206,23 @@ api.delete("/me", async (c) => {
 
 api.put("/me", async (c) => {
   const userId = c.get("userId");
-  const body = await readJson<{ timezone: string }>(c);
-  if (typeof body.timezone !== "string" || !isValidTimeZone(body.timezone)) {
-    return c.json({ error: "Invalid timezone" }, 400);
+  const body = await readJson<{ timezone: string; reminders: boolean }>(c);
+  if (body.timezone !== undefined) {
+    if (typeof body.timezone !== "string" || !isValidTimeZone(body.timezone)) {
+      return c.json({ error: "Invalid timezone" }, 400);
+    }
+    const today = localNow(new Date(), body.timezone).date;
+    await c.env.DB.prepare("UPDATE users SET timezone = ?, start_date = COALESCE(start_date, ?) WHERE id = ?")
+      .bind(body.timezone, today, userId)
+      .run();
+    notifyLeaguesOf(c, userId);
   }
-  const today = localNow(new Date(), body.timezone).date;
-  await c.env.DB.prepare("UPDATE users SET timezone = ?, start_date = COALESCE(start_date, ?) WHERE id = ?")
-    .bind(body.timezone, today, userId)
-    .run();
-  notifyLeaguesOf(c, userId);
+  if (body.reminders !== undefined) {
+    if (typeof body.reminders !== "boolean") return c.json({ error: "Invalid reminders setting" }, 400);
+    await c.env.DB.prepare("UPDATE users SET reminders_enabled = ? WHERE id = ?")
+      .bind(body.reminders ? 1 : 0, userId)
+      .run();
+  }
   return c.json(await meState(c.env, userId));
 });
 
@@ -257,16 +277,12 @@ api.post("/entries/remove", async (c) => {
   )
     .bind(userId, date, body.type)
     .run();
-  notifyLeaguesOf(c, userId);
-  return c.json(await meState(c.env, userId));
-});
-
-api.post("/checkins", async (c) => {
-  const userId = c.get("userId");
-  const body = await readJson<{ date: string }>(c);
-  const date = await checkLoggable(c, body.date);
-  if (date instanceof Response) return date;
-  await c.env.DB.prepare("INSERT OR IGNORE INTO checkins (user_id, date) VALUES (?, ?)").bind(userId, date).run();
+  // A day counts as logged only while it has at least one entry.
+  await c.env.DB.prepare(
+    "DELETE FROM checkins WHERE user_id = ?1 AND date = ?2 AND NOT EXISTS (SELECT 1 FROM entries WHERE user_id = ?1 AND date = ?2)",
+  )
+    .bind(userId, date)
+    .run();
   notifyLeaguesOf(c, userId);
   return c.json(await meState(c.env, userId));
 });
@@ -407,4 +423,9 @@ app.onError((err, c) => {
   return c.json({ error: "Something went wrong" }, 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(sendDueReminders(env));
+  },
+} satisfies ExportedHandler<Env>;

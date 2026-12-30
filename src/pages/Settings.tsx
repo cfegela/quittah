@@ -71,13 +71,40 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
       </section>
 
       <section className="card">
+        <h2>Reminder emails</h2>
+        <label className="toggle-row">
+          <span>
+            <strong>Remind me to log</strong>
+            <span className="muted small">
+              An email at 8:30pm if you haven’t logged today, and at 9am if yesterday still needs logging before noon.
+              Sent to {me.user.email}.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            className="switch"
+            checked={me.user.remindersEnabled}
+            disabled={saving}
+            onChange={async (e) => {
+              setSaving(true);
+              try {
+                setMe(await api.setReminders(e.target.checked));
+              } finally {
+                setSaving(false);
+              }
+            }}
+          />
+        </label>
+      </section>
+
+      <section className="card">
         <h2>How scoring works</h2>
         <ul className="rules">
           <li>Every week starts Monday at 12:00am with <strong>{WEEKLY_START_POINTS}</strong> points and ends Sunday at midnight.</li>
           {ACTIVITIES.map((a) => (
             <li key={a.type}>{a.emoji} <strong>{a.label}:</strong> {a.rule}</li>
           ))}
-          <li>⏰ Log each day, or tap “nothing to log”, by {LOG_DEADLINE_HOUR === 12 ? "noon" : `${LOG_DEADLINE_HOUR}:00`} the next day. Days left blank cost <strong>{MISSED_DAY_PENALTY}</strong> points.</li>
+          <li>⏰ Log at least one activity each day by {LOG_DEADLINE_HOUR === 12 ? "noon" : `${LOG_DEADLINE_HOUR}:00`} the next day. Days with nothing logged cost <strong>{MISSED_DAY_PENALTY}</strong> points.</li>
           <li>🤝 It's all on the honor system.</li>
         </ul>
       </section>

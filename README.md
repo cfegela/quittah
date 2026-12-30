@@ -22,7 +22,7 @@ A gamified harm reduction app. Players start each week with 500 points, log thei
 | Day not logged by noon the next day | −100 | — |
 
 - Weeks run Monday 00:00:00 to Sunday 23:59:59 in each player's own timezone.
-- A day is "logged" once the player records any activity or taps **Nothing to log**. Each day stays editable until noon the next day, then locks.
+- A day is "logged" once the player records at least one activity. Each day stays editable until noon the next day, then locks. A day with nothing logged costs 100 points.
 - Scores can go negative. Everything is on the honor system.
 - A player has one weekly score that counts in every league they're in. Someone joining mid-week starts with the full 500, and days before they joined are never penalized.
 - Leaderboards show totals only (this week and last week), never individual activities.
@@ -69,6 +69,17 @@ npm run typecheck
    then run `npx cf deploy --secrets-file prod.secrets.env`. Later deploys can just run `npm run deploy`. To change a secret on the live Worker: `npx cf workers secrets update GOOGLE_CLIENT_SECRET --worker quittah --type secret_text`.
 
 To add a schema change later, run `npx cf d1 migrations create`, then apply it with the migrate scripts.
+
+## Reminder emails
+
+A cron trigger runs every 15 minutes (`worker/reminders.ts`). In each player's own timezone it sends:
+
+- **8:30pm:** "Log your day", if today isn't logged yet.
+- **9:00am:** "Yesterday isn't logged yet", if yesterday still needs logging before the noon cutoff.
+
+Only players with reminders on (the default) who have logged in the last 14 days, or signed up in that time, get them. `reminder_log` makes each reminder go out at most once. Mail is sent from `reminders@quittah.com` through Cloudflare Email Service (the `EMAIL` binding; quittah.com is onboarded as a sending domain). Every email carries RFC 8058 one-click `List-Unsubscribe` headers and a link to `/email/unsubscribe`. Players can also toggle reminders in Settings.
+
+To test locally, trigger the cron with `curl -X POST -H 'Content-Type: application/json' -d '{"cron":"*/15 * * * *"}' "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?worker=quittah"`. Simulated emails are written under `.cloudflare/tmp/email/`.
 
 ## Domains
 

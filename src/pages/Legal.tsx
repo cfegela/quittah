@@ -77,13 +77,17 @@ export function PrivacyPage() {
           only that you logged the activity and when, never amounts, substances, medication names, partners, or notes.
         </li>
         <li>
-          <strong>Day check-ins</strong>: the days you marked as logged, including “nothing to log.”
+          <strong>Logged days</strong>: which days you’ve logged at least one activity for, used for the missed-day penalty.
         </li>
         <li>
           <strong>Your timezone</strong>, used to decide when your days and weeks begin and end.
         </li>
         <li>
           <strong>Leagues</strong>: the names of leagues you create and which leagues you belong to.
+        </li>
+        <li>
+          <strong>Reminder emails</strong>: whether reminders are on for you, and a record of which reminders we sent
+          and when, so you never get the same one twice.
         </li>
       </ul>
       <h3>Collected automatically</h3>
@@ -98,6 +102,11 @@ export function PrivacyPage() {
         <li>To sign you in and keep you signed in.</li>
         <li>To calculate your daily and weekly scores, including missed-day penalties.</li>
         <li>To show league leaderboards and keep them updated in real time.</li>
+        <li>
+          To email you a reminder when a day isn’t logged yet: at 8:30pm if today isn’t logged, and at 9am if yesterday
+          still needs logging before noon. Reminders are on by default, go only to players who’ve been active in the
+          last two weeks, and never include what you logged.
+        </li>
         <li>To keep the service secure, prevent abuse, and fix problems.</li>
       </ul>
       <p>We don’t use your information for advertising, and we don’t sell or rent it to anyone.</p>
@@ -114,8 +123,8 @@ export function PrivacyPage() {
           before joining.
         </li>
         <li>
-          <strong>Service providers</strong> that run the service for us: Cloudflare (hosting, database, and network)
-          and Google (sign-in). They process data on our behalf under their own security and privacy commitments.
+          <strong>Service providers</strong> that run the service for us: Cloudflare (hosting, database, network, and
+          email delivery) and Google (sign-in). They process data on our behalf under their own security and privacy commitments.
         </li>
         <li>
           <strong>Legal requirements</strong>: we may disclose information if required by law, or to protect the
@@ -171,6 +180,9 @@ export function PrivacyPage() {
         </li>
         <li>
           <strong>Leave a league</strong> at any time. Your scores leave with you.
+        </li>
+        <li>
+          <strong>Turn off reminder emails</strong> in Settings, or with the link at the bottom of any reminder.
         </li>
         <li>
           <strong>Access or correct</strong> your information, or ask a privacy question, by emailing <Mail />.

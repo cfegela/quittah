@@ -4,6 +4,7 @@ export interface Env {
   DB: D1Database;
   LEAGUE_ROOM: DurableObjectNamespace<LeagueRoom>;
   ASSETS: Fetcher;
+  EMAIL: SendEmail;
   /** Hostname that all traffic is redirected to; empty in development. */
   CANONICAL_HOST: string;
   GOOGLE_CLIENT_ID: string;

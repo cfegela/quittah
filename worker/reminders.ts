@@ -1,0 +1,223 @@
+import { Hono } from "hono";
+import { MISSED_DAY_PENALTY } from "../shared/rules";
+import { addDays, isLocked } from "../shared/week";
+import type { AppEnv, Env } from "./env";
+
+const SITE = "https://quittah.com";
+const FROM = { email: "reminders@quittah.com", name: "Quittah" };
+/** Players with no logging activity for this many days stop getting reminders. */
+const ACTIVE_WINDOW_DAYS = 14;
+
+// Reminder windows in the player's local time. The cron runs every 15 minutes and
+// reminder_log dedupes, so a window only needs to be wide enough to survive a skipped run.
+const EVENING = { from: 20 * 60 + 30, until: 23 * 60 }; // 8:30pm–11pm, about today
+const MORNING = { from: 9 * 60, until: 11 * 60 + 30 }; // 9am–11:30am, about yesterday (locks at noon)
+
+export type ReminderKind = "evening" | "morning";
+
+export interface LocalClock {
+  date: string;
+  /** Minutes since local midnight. */
+  minutes: number;
+}
+
+export function localClock(now: Date, timeZone: string): LocalClock {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return {
+    date: `${get("year")}-${get("month")}-${get("day")}`,
+    minutes: Number(get("hour")) * 60 + Number(get("minute")),
+  };
+}
+
+/**
+ * Which reminder, if any, a player should get right now.
+ * `checkedIn` holds the local dates the player has already logged.
+ */
+export function dueReminder(
+  clock: LocalClock,
+  startDate: string,
+  checkedIn: Set<string>,
+): { kind: ReminderKind; date: string } | null {
+  const inWindow = (w: { from: number; until: number }) => clock.minutes >= w.from && clock.minutes < w.until;
+  if (inWindow(EVENING) && clock.date >= startDate && !checkedIn.has(clock.date)) {
+    return { kind: "evening", date: clock.date };
+  }
+  const yesterday = addDays(clock.date, -1);
+  const hour = Math.floor(clock.minutes / 60);
+  if (
+    inWindow(MORNING) &&
+    yesterday >= startDate &&
+    !checkedIn.has(yesterday) &&
+    !isLocked(yesterday, { date: clock.date, hour })
+  ) {
+    return { kind: "morning", date: yesterday };
+  }
+  return null;
+}
+
+interface Candidate {
+  id: string;
+  name: string;
+  email: string;
+  timezone: string;
+  start_date: string;
+  unsubscribe_token: string;
+}
+
+/** Cron entry point: email every active, opted-in player whose reminder is due. */
+export async function sendDueReminders(env: Env, at = new Date()): Promise<{ sent: number; failed: number }> {
+  const since = addDays(at.toISOString().slice(0, 10), -ACTIVE_WINDOW_DAYS);
+  const recentCutoff = at.getTime() - ACTIVE_WINDOW_DAYS * 86_400_000;
+  const [usersRes, checkinsRes] = await env.DB.batch([
+    // "Active" = logged something recently, or signed up recently.
+    env.DB.prepare(
+      `SELECT id, name, email, timezone, start_date, unsubscribe_token FROM users
+       WHERE reminders_enabled = 1 AND timezone IS NOT NULL AND start_date IS NOT NULL AND unsubscribe_token IS NOT NULL
+         AND (created_at >= ? OR EXISTS (SELECT 1 FROM checkins c WHERE c.user_id = users.id AND c.date >= ?))`,
+    ).bind(recentCutoff, since),
+    env.DB.prepare("SELECT user_id, date FROM checkins WHERE date >= ?").bind(addDays(since, 12)),
+  ]);
+  const checkins = new Map<string, Set<string>>();
+  for (const row of checkinsRes.results as { user_id: string; date: string }[]) {
+    if (!checkins.has(row.user_id)) checkins.set(row.user_id, new Set());
+    checkins.get(row.user_id)!.add(row.date);
+  }
+
+  let sent = 0;
+  let failed = 0;
+  for (const user of usersRes.results as unknown as Candidate[]) {
+    const due = dueReminder(localClock(at, user.timezone), user.start_date, checkins.get(user.id) ?? new Set());
+    if (!due) continue;
+    // Claim the reminder first so overlapping runs can't double-send.
+    const claim = await env.DB.prepare(
+      "INSERT OR IGNORE INTO reminder_log (user_id, date, kind, sent_at) VALUES (?, ?, ?, ?)",
+    )
+      .bind(user.id, due.date, due.kind, at.getTime())
+      .run();
+    if (claim.meta.changes === 0) continue;
+    try {
+      await env.EMAIL.send(reminderEmail(user, due.kind));
+      sent++;
+    } catch (err) {
+      failed++;
+      console.error("reminder send failed", { user: user.id, kind: due.kind, error: String(err) });
+      // Release the claim so the next run can retry within the window.
+      await env.DB.prepare("DELETE FROM reminder_log WHERE user_id = ? AND date = ? AND kind = ?")
+        .bind(user.id, due.date, due.kind)
+        .run();
+    }
+  }
+  if (sent || failed) console.log("reminders", { sent, failed });
+  return { sent, failed };
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+}
+
+export function reminderEmail(user: Pick<Candidate, "name" | "email" | "unsubscribe_token">, kind: ReminderKind) {
+  const first = user.name.trim().split(/\s+/)[0] || "there";
+  const unsubscribe = `${SITE}/email/unsubscribe?t=${user.unsubscribe_token}`;
+  const link = kind === "evening" ? `${SITE}/` : `${SITE}/?day=yesterday`;
+  const subject = kind === "evening" ? "Log your day on Quittah" : "Yesterday isn’t logged yet. You have until noon";
+  const lead =
+    kind === "evening"
+      ? "You haven’t logged today yet. Take a few seconds to record your day."
+      : `Yesterday still isn’t logged. Log it before noon today to avoid the ${MISSED_DAY_PENALTY}-point penalty.`;
+  const button = kind === "evening" ? "Log today" : "Log yesterday";
+
+  const text = `Hi ${first},
+
+${lead}
+
+${button}: ${link}
+
+You're getting this because reminders are on for your Quittah account.
+Turn them off: ${unsubscribe}`;
+
+  const html = `<!doctype html>
+<html><body style="margin:0;background:#16142e;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#fbf1dc">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#16142e;padding:32px 16px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#221f45;border:1px solid #3a3566;border-radius:18px;padding:28px">
+        <tr><td style="font-size:22px;font-weight:900;color:#ffc53d;padding-bottom:16px">Quittah</td></tr>
+        <tr><td style="font-size:16px;line-height:1.5;padding-bottom:8px">Hi ${escapeHtml(first)},</td></tr>
+        <tr><td style="font-size:16px;line-height:1.5;padding-bottom:24px">${escapeHtml(lead)}</td></tr>
+        <tr><td>
+          <a href="${link}" style="display:inline-block;background:#ffc53d;color:#2a1300;font-weight:800;text-decoration:none;padding:12px 22px;border-radius:999px">${button}</a>
+        </td></tr>
+      </table>
+      <p style="max-width:480px;font-size:12px;line-height:1.5;color:#b3abcf;margin:16px 0 0">
+        You’re getting this because reminders are on for your Quittah account.
+        <a href="${unsubscribe}" style="color:#b3abcf">Turn off reminders</a>.
+      </p>
+    </td></tr>
+  </table>
+</body></html>`;
+
+  return {
+    to: user.email,
+    from: FROM,
+    subject,
+    text,
+    html,
+    headers: {
+      "List-Unsubscribe": `<${unsubscribe}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
+  };
+}
+
+// ---- Unsubscribe (token links from emails; no sign-in needed) ----
+
+export const emailRoutes = new Hono<AppEnv>();
+
+function page(title: string, body: string): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} · Quittah</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#16142e;color:#fbf1dc;font-family:system-ui,sans-serif;padding:24px}
+.c{max-width:420px;background:#221f45;border:1px solid #3a3566;border-radius:18px;padding:28px;text-align:center}
+h1{color:#ffc53d;font-size:1.4rem;margin:0 0 10px}p{color:#b3abcf;line-height:1.5}a{color:#ffc53d}
+button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:12px 22px;background:#ffc53d;color:#2a1300;cursor:pointer}</style></head>
+<body><div class="c">${body}</div></body></html>`;
+}
+
+async function unsubscribe(env: Env, token: string | undefined): Promise<boolean> {
+  if (!token || !/^[0-9a-f]{32}$/.test(token)) return false;
+  const res = await env.DB.prepare("UPDATE users SET reminders_enabled = 0 WHERE unsubscribe_token = ?").bind(token).run();
+  return res.meta.changes > 0;
+}
+
+// The link shows a confirmation button, so link scanners that prefetch URLs don't unsubscribe people.
+emailRoutes.get("/unsubscribe", (c) => {
+  const token = c.req.query("t") ?? "";
+  if (!/^[0-9a-f]{32}$/.test(token)) return c.html(page("Link not valid", "<h1>Link not valid</h1><p>This unsubscribe link is incomplete.</p>"), 400);
+  return c.html(
+    page(
+      "Turn off reminders",
+      `<h1>Turn off reminder emails?</h1><p>You’ll stop getting “log your day” emails. You can turn them back on anytime in Settings.</p>
+       <form method="post" action="/email/unsubscribe?t=${token}"><button type="submit">Turn off reminders</button></form>`,
+    ),
+  );
+});
+
+// Handles both the confirmation form and RFC 8058 one-click unsubscribe from mail clients.
+emailRoutes.post("/unsubscribe", async (c) => {
+  const ok = await unsubscribe(c.env, c.req.query("t"));
+  if (!ok) return c.html(page("Link not valid", "<h1>Link not valid</h1><p>We couldn’t find that subscription.</p>"), 404);
+  return c.html(
+    page(
+      "Reminders off",
+      `<h1>Reminders are off</h1><p>You won’t get any more reminder emails. Changed your mind? Turn them back on in <a href="/settings">Settings</a>.</p>`,
+    ),
+  );
+});

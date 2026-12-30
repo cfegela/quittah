@@ -9,7 +9,10 @@ const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   const yesterday = addDays(me.today, -1);
-  const [selected, setSelected] = useState<"today" | "yesterday">("today");
+  // Reminder emails link to /?day=yesterday.
+  const [selected, setSelected] = useState<"today" | "yesterday">(() =>
+    new URLSearchParams(window.location.search).get("day") === "yesterday" ? "yesterday" : "today",
+  );
   const date = selected === "yesterday" && me.yesterdayOpen ? yesterday : me.today;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,12 +124,10 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           {day.checkedIn ? (
             <span className="checked">✓ {selected === "today" ? "Today" : "Yesterday"} is logged. Keep adding if anything changes.</span>
           ) : (
-            <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api.checkin(date))}>
-              Nothing to log {selected === "today" ? "today" : "for yesterday"}
-            </button>
+            <span className="pending">{selected === "today" ? "Today" : "Yesterday"} isn’t logged yet.</span>
           )}
           <p className="hint">
-            Log anything, or tap “nothing to log”, by noon the next day. Days left blank cost {MISSED_DAY_PENALTY} points.
+            Log at least one activity by noon the next day. Days with nothing logged cost {MISSED_DAY_PENALTY} points.
           </p>
         </div>
       </section>

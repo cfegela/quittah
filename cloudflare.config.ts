@@ -1,4 +1,4 @@
-import { bindings, defineConfig, exports } from "cf/config";
+import { bindings, defineConfig, exports, triggers } from "cf/config";
 
 // D1 database id (from `cf d1 create --name quittah`). Also used by the db:migrate scripts in package.json.
 const D1_DATABASE_ID = "c38ade0b-7bee-4240-9109-f49974bad627";
@@ -13,6 +13,8 @@ export default defineConfig((ctx) => ({
 		// Google sign-in only allows registered redirect URIs, so preview URLs could not sign in.
 		previewUrls: false,
 		domains: ["quittah.com", "www.quittah.com"],
+		// Reminder emails: checks every 15 minutes who is due in their own timezone.
+		triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
 		assets: {
 			notFoundHandling: "single-page-application",
 			// The Worker sees every request so it can redirect www and workers.dev to quittah.com.
@@ -21,6 +23,7 @@ export default defineConfig((ctx) => ({
 		env: {
 			// Schema lives in ./migrations.
 			ASSETS: bindings.assets(),
+			EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["reminders@quittah.com"] }),
 			// Every other hostname redirects here; Google sign-in is registered for this origin only.
 			CANONICAL_HOST: bindings.text(ctx.mode === "development" ? "" : "quittah.com"),
 			DB: bindings.d1({ name: "quittah", id: D1_DATABASE_ID }),

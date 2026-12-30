@@ -2,7 +2,7 @@ import type { ActivityType } from "../shared/rules";
 import type { DaySummary, WeekSummary } from "../shared/week";
 
 export interface Me {
-  user: { id: string; name: string; email: string; picture: string | null; timezone: string | null };
+  user: { id: string; name: string; email: string; picture: string | null; timezone: string | null; remindersEnabled: boolean };
   today: string;
   yesterdayOpen: boolean;
   yesterday: DaySummary;
@@ -46,9 +46,9 @@ export const api = {
   me: () => request<Me>("GET", "/me"),
   deleteAccount: () => request<{ ok: true }>("DELETE", "/me"),
   setTimezone: (timezone: string) => request<Me>("PUT", "/me", { timezone }),
+  setReminders: (reminders: boolean) => request<Me>("PUT", "/me", { reminders }),
   addEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries", { date, type }),
   removeEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries/remove", { date, type }),
-  checkin: (date: string) => request<Me>("POST", "/checkins", { date }),
   createLeague: (name: string) => request<{ id: string }>("POST", "/leagues", { name }),
   league: (id: string) => request<LeagueView>("GET", `/leagues/${encodeURIComponent(id)}`),
   leaveLeague: (id: string) => request<{ ok: true }>("POST", `/leagues/${encodeURIComponent(id)}/leave`),
