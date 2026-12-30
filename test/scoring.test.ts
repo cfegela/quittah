@@ -21,15 +21,15 @@ describe("pointsFor", () => {
     expect(pointsFor("exercise", 4)).toBe(100);
     expect(pointsFor("exercise", 6)).toBe(100);
     expect(pointsFor("restaurant", 3)).toBe(-150);
-    expect(pointsFor("salad", 2)).toBe(25);
+    expect(pointsFor("salad", 2)).toBe(50);
     expect(pointsFor("sex", 1)).toBe(50);
     expect(pointsFor("reading", 2)).toBe(50);
     expect(pointsFor("reading", 3)).toBe(50);
     expect(pointsFor("meds", 1)).toBe(50);
     expect(pointsFor("sleep", 1)).toBe(50);
   });
-  it("sums a perfect day to 425", () => {
-    expect(dayPoints({ thc: 1, wine: 1, exercise: 4, reading: 2, meds: 1, sleep: 1, salad: 1, sex: 1 })).toBe(425);
+  it("sums a perfect day to 450", () => {
+    expect(dayPoints({ thc: 1, wine: 1, exercise: 4, reading: 2, meds: 1, sleep: 1, salad: 1, sex: 1 })).toBe(450);
   });
 });
 
@@ -81,11 +81,11 @@ describe("summarizeWeek", () => {
       },
       now,
     );
-    // Mon done (+25), Tue locked with nothing logged (0), Wed (yesterday) still open.
+    // Mon done (+50 salad), Tue locked with nothing logged (0), Wed (yesterday) still open.
     expect(w.days[0].status).toBe("done");
     expect(w.days[1].status).toBe("unlogged");
     expect(w.days[2].status).toBe("open");
-    expect(w.total).toBe(500 + 25);
+    expect(w.total).toBe(500 + 50);
   });
 
   it("keeps yesterday open all day", () => {

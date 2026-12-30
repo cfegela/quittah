@@ -17,7 +17,7 @@ A gamified harm reduction app. Players start each week with 500 points, log thei
 | Read a book, per 30 min | +25 | 2 (1 hour) |
 | Take medications | +50 | 1 |
 | Sleep 8 hours | +50 | 1 |
-| Eat a salad | +25 | 1 |
+| Eat a salad | +50 | 1 |
 | Sexual activity | +50 | 1 |
 
 - Weeks run Monday 00:00:00 to Sunday 23:59:59 in each player's own timezone.

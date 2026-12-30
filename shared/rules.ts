@@ -45,7 +45,7 @@ export const ACTIVITIES: ActivityDef[] = [
   { type: "reading", group: "positive", label: "Read a book", unit: "30 min", emoji: "📚", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr" },
   { type: "meds", group: "positive", label: "Take medications", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day" },
   { type: "sleep", group: "positive", label: "Sleep 8 hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day" },
-  { type: "salad", group: "positive", label: "Eat a salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+25, once a day" },
+  { type: "salad", group: "positive", label: "Eat a salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+50, once a day" },
   { type: "sex", group: "positive", label: "Sexual activity", unit: "time", emoji: "💕", dailyMax: 1, rule: "+50, once a day" },
 ];
 
@@ -79,7 +79,7 @@ export function pointsFor(type: ActivityType, count: number): number {
     case "restaurant":
       return -50 * Math.min(count, 3);
     case "salad":
-      return 25 * Math.min(count, 1);
+      return 50 * Math.min(count, 1);
     case "sex":
       return 50 * Math.min(count, 1);
   }
