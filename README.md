@@ -8,13 +8,13 @@ A gamified harm reduction app. Players start each week with 500 points, log thei
 |---|---|---|
 | Weekly starting balance | +500 | resets Monday 00:00 (player's timezone) |
 | Alcoholic drink | −50 each | none |
-| Restaurant meal | −50 each | 3, then blocked |
+| Restaurant meal | −50 each | none |
 | THC, first use of the day | +50 | — |
 | THC, each use after | −50 each | none |
 | Red wine, first glass of the day | +50 | — |
 | Red wine, each glass after | −50 each | none |
 | Exercise, per 30 min | +25 | 4 (2 hours) |
-| Read a book, per 30 min | +25 | 2 (1 hour) |
+| Read a book, per 30 min | +25 | 4 (2 hours) |
 | Take medications | +50 | 1 |
 | Sleep 8 hours | +50 | 1 |
 | Eat a salad | +50 | 1 |
@@ -68,6 +68,12 @@ npm run typecheck
    then run `npx cf deploy --secrets-file prod.secrets.env`. Later deploys can just run `npm run deploy`. To change a secret on the live Worker: `npx cf workers secrets update GOOGLE_CLIENT_SECRET --worker quittah --type secret_text`.
 
 To add a schema change later, run `npx cf d1 migrations create`, then apply it with the migrate scripts.
+
+## League rules and commissioners
+
+- The player who creates a league is its **commissioner**. They can promote members to **co-commissioner**. Co-commissioners can change scoring and add or remove other co-commissioners, but can't demote the commissioner. If the commissioner leaves or deletes their account, a co-commissioner takes over, or else the longest-standing member.
+- Commissioners choose which activities count in their league on the league page. Leaderboards score each player under that league's rules. The Home page's "This week" score always counts every activity, and the league list shows your score in each league.
+- Rule changes are stored in `league_rule_changes` (what's turned **off**, so new activities count by default). This week always uses the current rules. Last week's result uses the rules in effect when that week ended in the player's timezone (`shared/leagueRules.ts`).
 
 ## Reminder emails
 

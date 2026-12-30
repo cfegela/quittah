@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
-import { ACTIVITY_BY_TYPE, isActivityType, type ActivityType } from "../shared/rules";
+import { ACTIVITIES, ACTIVITY_BY_TYPE, isActivityType, type ActivityType } from "../shared/rules";
+import { countedAt, localMidnightUtc, parseDisabled, type RulesChange } from "../shared/leagueRules";
 import {
   addDays,
   canLog,
@@ -45,8 +46,19 @@ interface PlayerScore {
   lastWeekSummary: WeekSummary;
 }
 
-function scorePlayer(user: UserRow, entries: EntryRow[], checkins: CheckinRow[], at: Date): PlayerScore {
-  const now = localNow(at, user.timezone ?? "UTC");
+/**
+ * Score one player. With a league's rule history, only that league's activities count:
+ * this week uses the current rules, last week the rules in effect when it ended for this player.
+ */
+function scorePlayer(
+  user: UserRow,
+  entries: EntryRow[],
+  checkins: CheckinRow[],
+  at: Date,
+  rules?: readonly RulesChange[],
+): PlayerScore {
+  const tz = user.timezone ?? "UTC";
+  const now = localNow(at, tz);
   const startDate = user.start_date ?? now.date;
   const mine = entries.filter((e) => e.user_id === user.id);
   const data = {
@@ -56,11 +68,30 @@ function scorePlayer(user: UserRow, entries: EntryRow[], checkins: CheckinRow[],
   };
   const thisStart = weekStart(now.date);
   const lastStart = addDays(thisStart, -7);
-  const week = summarizeWeek(thisStart, data, now);
-  const lastWeekSummary = summarizeWeek(lastStart, data, now);
+  const counted = rules ? countedAt(rules, at.getTime()) : undefined;
+  const countedLastWeek = rules ? countedAt(rules, localMidnightUtc(thisStart, tz) - 1) : undefined;
+  const week = summarizeWeek(thisStart, data, now, counted);
+  const lastWeekSummary = summarizeWeek(lastStart, data, now, countedLastWeek);
   const lastWeek = startDate > lastWeekSummary.end ? null : lastWeekSummary.total;
   return { now, week, lastWeek, lastWeekSummary };
 }
+
+interface RuleRow {
+  league_id: string;
+  effective_at: number;
+  disabled: string;
+}
+
+function groupRules(rows: RuleRow[]): Map<string, RulesChange[]> {
+  const byLeague = new Map<string, RulesChange[]>();
+  for (const r of rows) {
+    if (!byLeague.has(r.league_id)) byLeague.set(r.league_id, []);
+    byLeague.get(r.league_id)!.push({ effectiveAt: r.effective_at, disabled: parseDisabled(r.disabled) });
+  }
+  return byLeague;
+}
+
+export type LeagueRole = "commissioner" | "co" | "member";
 
 /** Earliest local date any timezone could need for this week and last week. */
 function minRelevantDate(at: Date): string {
@@ -111,7 +142,7 @@ async function loadUser(env: Env, userId: string): Promise<UserRow> {
 async function meState(env: Env, userId: string) {
   const at = new Date();
   const since = minRelevantDate(at);
-  const [userRes, entriesRes, checkinsRes, leaguesRes] = await env.DB.batch([
+  const [userRes, entriesRes, checkinsRes, leaguesRes, rulesRes] = await env.DB.batch([
     env.DB.prepare(
       "SELECT id, name, email, picture, timezone, start_date, reminders_enabled FROM users WHERE id = ?",
     ).bind(userId),
@@ -122,14 +153,16 @@ async function meState(env: Env, userId: string) {
        FROM leagues l JOIN league_members m ON m.league_id = l.id
        WHERE m.user_id = ? ORDER BY m.joined_at`,
     ).bind(userId),
+    env.DB.prepare(
+      `SELECT r.league_id, r.effective_at, r.disabled FROM league_rule_changes r
+       JOIN league_members m ON m.league_id = r.league_id WHERE m.user_id = ?`,
+    ).bind(userId),
   ]);
+  const rules = groupRules(rulesRes.results as unknown as RuleRow[]);
   const user = (userRes.results as unknown as UserRow[])[0];
-  const score = scorePlayer(
-    user,
-    entriesRes.results as unknown as EntryRow[],
-    checkinsRes.results as unknown as CheckinRow[],
-    at,
-  );
+  const entries = entriesRes.results as unknown as EntryRow[];
+  const checkins = checkinsRes.results as unknown as CheckinRow[];
+  const score = scorePlayer(user, entries, checkins, at);
   const yesterday = addDays(score.now.date, -1);
   return {
     user: {
@@ -149,6 +182,8 @@ async function meState(env: Env, userId: string) {
       id: l.id,
       name: l.name,
       memberCount: l.member_count,
+      // Your score under this league's rules.
+      score: scorePlayer(user, entries, checkins, at, rules.get(l.id) ?? []).week.total,
     })),
   };
 }
@@ -189,7 +224,8 @@ api.delete("/me", async (c) => {
     // Hand leagues this player owns to their longest-standing other member...
     c.env.DB.prepare(
       `UPDATE leagues SET owner_id = (
-         SELECT user_id FROM league_members WHERE league_id = leagues.id AND user_id != ?1 ORDER BY joined_at LIMIT 1)
+         SELECT user_id FROM league_members WHERE league_id = leagues.id AND user_id != ?1
+         ORDER BY role = 'co' DESC, joined_at LIMIT 1)
        WHERE owner_id = ?1 AND EXISTS (SELECT 1 FROM league_members WHERE league_id = leagues.id AND user_id != ?1)`,
     ).bind(userId),
     // ...and delete the ones nobody else is in.
@@ -296,6 +332,20 @@ async function isMember(env: Env, leagueId: string, userId: string): Promise<boo
   return row !== null;
 }
 
+async function roleIn(env: Env, leagueId: string, userId: string): Promise<LeagueRole | null> {
+  const row = await env.DB.prepare(
+    `SELECT m.role, l.owner_id FROM league_members m JOIN leagues l ON l.id = m.league_id
+     WHERE m.league_id = ? AND m.user_id = ?`,
+  )
+    .bind(leagueId, userId)
+    .first<{ role: string; owner_id: string }>();
+  if (!row) return null;
+  if (row.owner_id === userId) return "commissioner";
+  return row.role === "co" ? "co" : "member";
+}
+
+const canManage = (role: LeagueRole | null) => role === "commissioner" || role === "co";
+
 api.post("/leagues", async (c) => {
   const userId = c.get("userId");
   const body = await readJson<{ name: string }>(c);
@@ -326,13 +376,14 @@ api.get("/leagues/:id", async (c) => {
   const league = await c.env.DB.prepare("SELECT id, name, owner_id, invite_code FROM leagues WHERE id = ?")
     .bind(leagueId)
     .first<{ id: string; name: string; owner_id: string; invite_code: string }>();
-  if (!league || !(await isMember(c.env, leagueId, userId))) return c.json({ error: "League not found" }, 404);
+  const myRole = league ? await roleIn(c.env, leagueId, userId) : null;
+  if (!league || !myRole) return c.json({ error: "League not found" }, 404);
 
   const at = new Date();
   const since = minRelevantDate(at);
-  const [usersRes, entriesRes, checkinsRes] = await c.env.DB.batch([
+  const [usersRes, entriesRes, checkinsRes, rulesRes] = await c.env.DB.batch([
     c.env.DB.prepare(
-      `SELECT u.id, u.name, u.email, u.picture, u.timezone, u.start_date
+      `SELECT u.id, u.name, u.email, u.picture, u.timezone, u.start_date, m.role
        FROM league_members m JOIN users u ON u.id = m.user_id WHERE m.league_id = ?`,
     ).bind(leagueId),
     c.env.DB.prepare(
@@ -343,14 +394,20 @@ api.get("/leagues/:id", async (c) => {
       `SELECT ch.user_id, ch.date FROM checkins ch JOIN league_members m ON m.user_id = ch.user_id
        WHERE m.league_id = ? AND ch.date >= ?`,
     ).bind(leagueId, since),
+    c.env.DB.prepare("SELECT league_id, effective_at, disabled FROM league_rule_changes WHERE league_id = ?").bind(
+      leagueId,
+    ),
   ]);
   const entries = entriesRes.results as unknown as EntryRow[];
   const checkins = checkinsRes.results as unknown as CheckinRow[];
+  const rules = groupRules(rulesRes.results as unknown as RuleRow[]).get(leagueId) ?? [];
+  const counted = countedAt(rules, at.getTime());
   // Totals only: individual activities stay private.
-  const standings = (usersRes.results as unknown as UserRow[])
+  const standings = (usersRes.results as unknown as (UserRow & { role: string })[])
     .map((u) => {
-      const s = scorePlayer(u, entries, checkins, at);
-      return { userId: u.id, name: u.name, picture: u.picture, score: s.week.total, lastWeek: s.lastWeek };
+      const s = scorePlayer(u, entries, checkins, at, rules);
+      const role: LeagueRole = u.id === league.owner_id ? "commissioner" : u.role === "co" ? "co" : "member";
+      return { userId: u.id, name: u.name, picture: u.picture, role, score: s.week.total, lastWeek: s.lastWeek };
     })
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 
@@ -359,10 +416,55 @@ api.get("/leagues/:id", async (c) => {
       id: league.id,
       name: league.name,
       inviteCode: league.invite_code,
-      isOwner: league.owner_id === userId,
+      myRole,
+      canManage: canManage(myRole),
     },
+    activities: ACTIVITIES.map((a) => ({ type: a.type, counted: counted.has(a.type) })),
     standings,
   });
+});
+
+// Commissioners and co-commissioners choose which activities count in the league.
+api.put("/leagues/:id/activities", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  if (!canManage(await roleIn(c.env, leagueId, userId))) {
+    return c.json({ error: "Only commissioners can change scoring." }, 403);
+  }
+  const body = await readJson<{ counted: string[] }>(c);
+  if (!Array.isArray(body.counted) || !body.counted.every(isActivityType)) {
+    return c.json({ error: "Invalid activities" }, 400);
+  }
+  const counted = new Set<ActivityType>(body.counted);
+  if (counted.size === 0) return c.json({ error: "A league needs at least one activity." }, 400);
+  const disabled = ACTIVITIES.map((a) => a.type).filter((t) => !counted.has(t));
+  await c.env.DB.prepare(
+    "INSERT INTO league_rule_changes (league_id, effective_at, disabled, changed_by) VALUES (?, ?, ?, ?)",
+  )
+    .bind(leagueId, Date.now(), JSON.stringify(disabled), userId)
+    .run();
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  return c.json({ ok: true });
+});
+
+// Promote a member to co-commissioner, or demote one. The commissioner can't be changed here.
+api.put("/leagues/:id/members/:memberId", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  const memberId = c.req.param("memberId");
+  if (!canManage(await roleIn(c.env, leagueId, userId))) {
+    return c.json({ error: "Only commissioners can change roles." }, 403);
+  }
+  const body = await readJson<{ role: string }>(c);
+  if (body.role !== "co" && body.role !== "member") return c.json({ error: "Invalid role" }, 400);
+  const target = await roleIn(c.env, leagueId, memberId);
+  if (!target) return c.json({ error: "That player isn't in this league." }, 404);
+  if (target === "commissioner") return c.json({ error: "The commissioner's role can't be changed." }, 409);
+  await c.env.DB.prepare("UPDATE league_members SET role = ? WHERE league_id = ? AND user_id = ?")
+    .bind(body.role, leagueId, memberId)
+    .run();
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  return c.json({ ok: true });
 });
 
 api.get("/leagues/:id/ws", async (c) => {
@@ -376,6 +478,14 @@ api.post("/leagues/:id/leave", async (c) => {
   const userId = c.get("userId");
   const leagueId = c.req.param("id");
   await c.env.DB.prepare("DELETE FROM league_members WHERE league_id = ? AND user_id = ?").bind(leagueId, userId).run();
+  // If the commissioner left, a co-commissioner takes over, or else the longest-standing member.
+  await c.env.DB.prepare(
+    `UPDATE leagues SET owner_id = (
+       SELECT user_id FROM league_members WHERE league_id = ?1 ORDER BY role = 'co' DESC, joined_at LIMIT 1)
+     WHERE id = ?1 AND owner_id = ?2 AND EXISTS (SELECT 1 FROM league_members WHERE league_id = ?1)`,
+  )
+    .bind(leagueId, userId)
+    .run();
   // Remove a league once its last member leaves.
   await c.env.DB.prepare(
     "DELETE FROM leagues WHERE id = ? AND NOT EXISTS (SELECT 1 FROM league_members WHERE league_id = ?)",

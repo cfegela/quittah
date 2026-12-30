@@ -205,7 +205,10 @@ function Leagues({ me }: { me: Me }) {
             <li key={l.id}>
               <Link href={`/leagues/${l.id}`} className="league-row">
                 <span className="league-name">🏆 {l.name}</span>
-                <span className="muted">{l.memberCount} {l.memberCount === 1 ? "player" : "players"} →</span>
+                <span className="league-meta">
+                  <span className="league-score">{l.score.toLocaleString()}</span>
+                  <span className="muted">{l.memberCount} {l.memberCount === 1 ? "player" : "players"} →</span>
+                </span>
               </Link>
             </li>
           ))}

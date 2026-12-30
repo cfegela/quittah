@@ -37,12 +37,12 @@ export interface ActivityDef {
 // Listed in display order: negative, then in-moderation, then positive.
 export const ACTIVITIES: ActivityDef[] = [
   { type: "drink", group: "negative", label: "Alcoholic drink", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each" },
-  { type: "restaurant", group: "negative", label: "Restaurant meal", unit: "meal", emoji: "🍔", dailyMax: 3, rule: "−50 each, max 3" },
+  { type: "restaurant", group: "negative", label: "Restaurant meal", unit: "meal", emoji: "🍔", dailyMax: null, rule: "−50 each" },
   // In moderation: the first of the day earns points, every one after costs them.
   { type: "thc", group: "moderation", label: "THC", unit: "use", emoji: "🌿", dailyMax: null, rule: "+50 first of the day, −50 after" },
   { type: "wine", group: "moderation", label: "Red wine", unit: "glass", emoji: "🍷", dailyMax: null, rule: "+50 first glass of the day, −50 after" },
   { type: "exercise", group: "positive", label: "Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
-  { type: "reading", group: "positive", label: "Read a book", unit: "30 min", emoji: "📚", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr" },
+  { type: "reading", group: "positive", label: "Read a book", unit: "30 min", emoji: "📚", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
   { type: "meds", group: "positive", label: "Take medications", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day" },
   { type: "sleep", group: "positive", label: "Sleep 8 hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day" },
   { type: "salad", group: "positive", label: "Eat a salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+50, once a day" },
@@ -71,13 +71,13 @@ export function pointsFor(type: ActivityType, count: number): number {
     case "exercise":
       return 25 * Math.min(count, 4);
     case "reading":
-      return 25 * Math.min(count, 2);
+      return 25 * Math.min(count, 4);
     case "meds":
       return 50 * Math.min(count, 1);
     case "sleep":
       return 50 * Math.min(count, 1);
     case "restaurant":
-      return -50 * Math.min(count, 3);
+      return -50 * count;
     case "salad":
       return 50 * Math.min(count, 1);
     case "sex":
@@ -85,8 +85,12 @@ export function pointsFor(type: ActivityType, count: number): number {
   }
 }
 
-export function dayPoints(counts: DayCounts): number {
+/** Points for one day. `counted` limits scoring to a league's activities; omit it to count everything. */
+export function dayPoints(counts: DayCounts, counted?: ReadonlySet<ActivityType>): number {
   let total = 0;
-  for (const a of ACTIVITIES) total += pointsFor(a.type, counts[a.type] ?? 0);
+  for (const a of ACTIVITIES) {
+    if (counted && !counted.has(a.type)) continue;
+    total += pointsFor(a.type, counts[a.type] ?? 0);
+  }
   return total;
 }

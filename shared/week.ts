@@ -83,7 +83,12 @@ export interface PlayerData {
   checkins: Set<string>;
 }
 
-export function summarizeWeek(start: string, data: PlayerData, now: LocalNow): WeekSummary {
+export function summarizeWeek(
+  start: string,
+  data: PlayerData,
+  now: LocalNow,
+  counted?: ReadonlySet<ActivityType>,
+): WeekSummary {
   const countsByDate = new Map<string, DayCounts>();
   for (const e of data.entries) {
     const c = countsByDate.get(e.date) ?? {};
@@ -96,7 +101,7 @@ export function summarizeWeek(start: string, data: PlayerData, now: LocalNow): W
   for (let i = 0; i < 7; i++) {
     const date = addDays(start, i);
     const counts = countsByDate.get(date) ?? {};
-    const points = dayPoints(counts);
+    const points = dayPoints(counts, counted);
     const checkedIn = data.checkins.has(date);
     let status: DayStatus;
     if (date > now.date) status = "future";

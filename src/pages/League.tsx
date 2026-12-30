@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, type LeagueView, type Me } from "../api";
+import { ACTIVITIES, ACTIVITY_GROUPS, type ActivityType } from "../../shared/rules";
+import { api, ApiError, type LeagueRole, type LeagueView, type Me } from "../api";
 import { Avatar } from "../App";
 import { Link, navigate } from "../router";
 
@@ -89,6 +90,7 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
               <span className="player">
                 <Avatar name={s.name} picture={s.picture} size={32} />
                 <span className="player-name">{s.name}{s.userId === me.user.id && <em> (you)</em>}</span>
+                <RoleBadge role={s.role} compact />
               </span>
               <span className={`num score ${s.score < 0 ? "neg" : ""}`}>{s.score.toLocaleString()}</span>
               <span className="num muted">{s.lastWeek === null ? "—" : s.lastWeek.toLocaleString()}</span>
@@ -96,6 +98,10 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
           ))}
         </ol>
       </section>
+
+      <ScoringCard view={view} onChanged={load} />
+
+      <MembersCard view={view} meId={me.user.id} onChanged={load} />
 
       <section className="card">
         <h2>Invite players</h2>
@@ -109,6 +115,152 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
       <button className="btn btn-ghost danger" onClick={leave}>Leave league</button>
     </div>
   );
+}
+
+function RoleBadge({ role, compact = false }: { role: LeagueRole; compact?: boolean }) {
+  if (role === "member") return null;
+  const title = role === "commissioner" ? "Commissioner" : "Co-commissioner";
+  if (compact) {
+    return (
+      <span className="role-icon" title={title} aria-label={title} role="img">
+        {role === "commissioner" ? "👑" : "⭐"}
+      </span>
+    );
+  }
+  return (
+    <span className={`role-badge ${role}`} title={title}>
+      {role === "commissioner" ? "Commish" : "Co-commish"}
+    </span>
+  );
+}
+
+/** Which activities count in this league. Commissioners can edit; everyone else sees the rules. */
+function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => Promise<void> }) {
+  const [counted, setCounted] = useState<Set<ActivityType>>(
+    () => new Set(view.activities.filter((a) => a.counted).map((a) => a.type)),
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const editable = view.league.canManage;
+
+  // Pick up changes made by another commissioner.
+  useEffect(() => {
+    setCounted(new Set(view.activities.filter((a) => a.counted).map((a) => a.type)));
+  }, [view.activities]);
+
+  async function toggle(type: ActivityType) {
+    const next = new Set(counted);
+    if (next.has(type)) next.delete(type);
+    else next.add(type);
+    if (next.size === 0) return;
+    setCounted(next);
+    setSaving(true);
+    setError(null);
+    try {
+      await api.setLeagueActivities(view.league.id, [...next]);
+      await onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save");
+      setCounted(counted);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Scoring</h2>
+      <p className="muted small">
+        {editable
+          ? "Choose which activities count in this league. Changes apply to this week's scores right away."
+          : "Activities that count in this league. Commissioners choose these."}
+      </p>
+      {ACTIVITY_GROUPS.map((g) => (
+        <div key={g.group} className={`activity-group ${g.group}`}>
+          <h3 className="group-label">{g.label}</h3>
+          <ul className="rule-list">
+            {ACTIVITIES.filter((a) => a.group === g.group).map((a) => {
+              const on = counted.has(a.type);
+              const last = on && counted.size === 1;
+              return (
+                <li key={a.type}>
+                  <label className={`rule-row ${editable ? "editable" : ""} ${on ? "" : "off"}`}>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={!editable || saving || last}
+                      title={last ? "A league needs at least one activity" : undefined}
+                      onChange={() => toggle(a.type)}
+                    />
+                    <span className="activity-emoji" aria-hidden="true">{a.emoji}</span>
+                    <span className="rule-text">
+                      <span className="activity-label">{a.label}</span>
+                      <span className="activity-rule">{a.rule}</span>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
+/** League members and their roles. Commissioners can promote or demote co-commissioners. */
+function MembersCard({ view, meId, onChanged }: { view: LeagueView; meId: string; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const members = [...view.standings].sort(
+    (a, b) => roleOrder(a.role) - roleOrder(b.role) || a.name.localeCompare(b.name),
+  );
+
+  async function setRole(memberId: string, role: "co" | "member") {
+    setBusy(memberId);
+    setError(null);
+    try {
+      await api.setMemberRole(view.league.id, memberId, role);
+      await onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Members</h2>
+      {view.league.canManage && (
+        <p className="muted small">Co-commissioners can change scoring and manage other co-commissioners.</p>
+      )}
+      <ul className="member-list">
+        {members.map((m) => (
+          <li key={m.userId} className="member-row">
+            <Avatar name={m.name} picture={m.picture} size={30} />
+            <span className="player-name">{m.name}{m.userId === meId && <em> (you)</em>}</span>
+            <RoleBadge role={m.role} />
+            {view.league.canManage && m.role !== "commissioner" && (
+              <button
+                className="btn btn-ghost btn-small"
+                disabled={busy !== null}
+                onClick={() => setRole(m.userId, m.role === "co" ? "member" : "co")}
+              >
+                {busy === m.userId ? "…" : m.role === "co" ? "Remove co-commish" : "Make co-commish"}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
+function roleOrder(role: LeagueRole): number {
+  return role === "commissioner" ? 0 : role === "co" ? 1 : 2;
 }
 
 /** Competition ranking: ties share a rank (1, 2, 2, 4). */

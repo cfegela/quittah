@@ -8,12 +8,22 @@ export interface Me {
   yesterday: DaySummary;
   week: WeekSummary;
   lastWeek: number | null;
-  leagues: { id: string; name: string; memberCount: number }[];
+  leagues: { id: string; name: string; memberCount: number; score: number }[];
 }
 
+export type LeagueRole = "commissioner" | "co" | "member";
+
 export interface LeagueView {
-  league: { id: string; name: string; inviteCode: string; isOwner: boolean };
-  standings: { userId: string; name: string; picture: string | null; score: number; lastWeek: number | null }[];
+  league: { id: string; name: string; inviteCode: string; myRole: LeagueRole; canManage: boolean };
+  activities: { type: ActivityType; counted: boolean }[];
+  standings: {
+    userId: string;
+    name: string;
+    picture: string | null;
+    role: LeagueRole;
+    score: number;
+    lastWeek: number | null;
+  }[];
 }
 
 export interface InviteView {
@@ -51,6 +61,10 @@ export const api = {
   removeEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries/remove", { date, type }),
   createLeague: (name: string) => request<{ id: string }>("POST", "/leagues", { name }),
   league: (id: string) => request<LeagueView>("GET", `/leagues/${encodeURIComponent(id)}`),
+  setLeagueActivities: (id: string, counted: ActivityType[]) =>
+    request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/activities`, { counted }),
+  setMemberRole: (id: string, memberId: string, role: "co" | "member") =>
+    request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}`, { role }),
   leaveLeague: (id: string) => request<{ ok: true }>("POST", `/leagues/${encodeURIComponent(id)}/leave`),
   invite: (code: string) => request<InviteView>("GET", `/invites/${encodeURIComponent(code)}`),
   joinInvite: (code: string) => request<{ id: string }>("POST", `/invites/${encodeURIComponent(code)}/join`),

@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { ALL_ACTIVITY_TYPES, countedAt, localMidnightUtc, parseDisabled } from "../shared/leagueRules";
+import { dayPoints } from "../shared/rules";
+import { summarizeWeek } from "../shared/week";
+
+describe("countedAt", () => {
+  it("counts everything before any change", () => {
+    expect(countedAt([], Date.now())).toBe(ALL_ACTIVITY_TYPES);
+  });
+
+  it("applies the latest change at or before the instant", () => {
+    const history = [
+      { effectiveAt: 100, disabled: ["thc" as const] },
+      { effectiveAt: 200, disabled: ["drink" as const, "wine" as const] },
+    ];
+    expect(countedAt(history, 50).has("thc")).toBe(true);
+    expect(countedAt(history, 150).has("thc")).toBe(false);
+    expect(countedAt(history, 250).has("thc")).toBe(true);
+    expect(countedAt(history, 250).has("drink")).toBe(false);
+    expect(countedAt(history, 250).has("salad")).toBe(true);
+  });
+});
+
+describe("league scoring", () => {
+  it("ignores activities the league doesn't count", () => {
+    const counts = { drink: 2, salad: 1 };
+    expect(dayPoints(counts)).toBe(-100 + 50);
+    expect(dayPoints(counts, new Set(["salad"]))).toBe(50);
+  });
+
+  it("keeps last week's rules after a mid-week change", () => {
+    const tz = "America/New_York";
+    const thisMonday = localMidnightUtc("2026-12-28", tz);
+    // Drinks stop counting on Wednesday of this week.
+    const history = [{ effectiveAt: thisMonday + 2 * 86_400_000, disabled: ["drink" as const] }];
+    const data = {
+      startDate: "2026-12-01",
+      entries: [{ date: "2026-12-22", type: "drink" as const }],
+      checkins: new Set(["2026-12-22"]),
+    };
+    const now = { date: "2026-12-30", hour: 20 };
+    const lastWeek = summarizeWeek("2026-12-21", data, now, countedAt(history, thisMonday - 1));
+    expect(lastWeek.total).toBe(450); // the drink still counted last week
+  });
+
+  it("ignores unknown activity types in stored rules", () => {
+    expect(parseDisabled('["thc","teleport"]')).toEqual(["thc"]);
+    expect(parseDisabled("not json")).toEqual([]);
+  });
+});
+
+describe("localMidnightUtc", () => {
+  it("finds local midnight, including across DST", () => {
+    expect(new Date(localMidnightUtc("2026-12-28", "America/New_York")).toISOString()).toBe("2026-12-28T05:00:00.000Z");
+    expect(new Date(localMidnightUtc("2026-07-06", "America/New_York")).toISOString()).toBe("2026-07-06T04:00:00.000Z");
+    expect(new Date(localMidnightUtc("2026-12-28", "Asia/Kolkata")).toISOString()).toBe("2026-12-27T18:30:00.000Z");
+  });
+});

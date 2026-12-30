@@ -1,0 +1,54 @@
+import { ACTIVITIES, isActivityType, type ActivityType } from "./rules";
+
+/** One edit to a league's scoring. Leagues store what's turned *off*, so new activities count by default. */
+export interface RulesChange {
+  effectiveAt: number; // ms since epoch
+  disabled: ActivityType[];
+}
+
+export const ALL_ACTIVITY_TYPES: ReadonlySet<ActivityType> = new Set(ACTIVITIES.map((a) => a.type));
+
+/** Activities a league counted at instant `at`. Before any change, a league counts everything. */
+export function countedAt(history: readonly RulesChange[], at: number): ReadonlySet<ActivityType> {
+  let latest: RulesChange | undefined;
+  for (const change of history) {
+    if (change.effectiveAt <= at && (!latest || change.effectiveAt >= latest.effectiveAt)) latest = change;
+  }
+  if (!latest) return ALL_ACTIVITY_TYPES;
+  const off = new Set(latest.disabled);
+  return new Set(ACTIVITIES.map((a) => a.type).filter((t) => !off.has(t)));
+}
+
+export function parseDisabled(json: string): ActivityType[] {
+  try {
+    const v = JSON.parse(json);
+    return Array.isArray(v) ? v.filter(isActivityType) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The UTC instant of local midnight starting `date` in `timeZone`. */
+export function localMidnightUtc(date: string, timeZone: string): number {
+  const target = Date.parse(`${date}T00:00:00Z`);
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  let t = target;
+  // Converge on the instant whose wall-clock time in `timeZone` is the target (handles DST shifts).
+  for (let i = 0; i < 3; i++) {
+    const p = Object.fromEntries(fmt.formatToParts(t).map((x) => [x.type, x.value]));
+    const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+    const diff = wall - target;
+    if (diff === 0) break;
+    t -= diff;
+  }
+  return t;
+}
