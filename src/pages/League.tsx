@@ -19,6 +19,7 @@ import {
 } from "../../shared/custom";
 import { formatDay, formatRange } from "../dates";
 import { FitName } from "../FitName";
+import { ActivityIcon } from "../ActivityIcon";
 import { Flag } from "../Flag";
 import { Link, navigate } from "../router";
 
@@ -291,7 +292,7 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
                       title={last ? "A league needs at least one activity" : undefined}
                       onChange={() => toggle(a.type)}
                     />
-                    <span className="activity-emoji" aria-hidden="true">{a.emoji}</span>
+                    <span className="activity-tile" aria-hidden="true"><ActivityIcon type={a.type} /></span>
                     <span className="rule-text">
                       <span className="activity-label">{a.label}</span>
                       <span className="activity-rule">{a.rule}</span>
@@ -310,7 +311,7 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
             {view.customActivities.map((a) => (
               <li key={a.id}>
                 <div className="rule-row">
-                  <span className="activity-emoji"><Flag category={categoryOf(a)} /></span>
+                  <span className="activity-tile"><Flag category={categoryOf(a)} /></span>
                   <span className="rule-text">
                     <span className="activity-label">{a.label}</span>
                     <span className="activity-rule">{describeCustom(a)}</span>

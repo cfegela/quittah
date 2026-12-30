@@ -104,7 +104,6 @@ function Landing({ redirect }: { redirect: string }) {
           <GoogleMark />
           {joining ? "Sign in with Google to join" : "Sign in with Google"}
         </a>
-        <p className="landing-note">Totals only. Nobody sees what you log.</p>
         <LegalFooter links={false} />
       </div>
     </div>

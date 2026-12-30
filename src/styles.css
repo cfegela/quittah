@@ -119,7 +119,6 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .landing-title span { color: var(--ember); }
 .landing-pitch { margin: 14px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.5; }
 .landing .btn-google { margin-top: 26px; border-radius: 16px; justify-content: center; }
-.landing-note { margin: 12px 0 0; font-size: 0.82rem; color: var(--muted); }
 .landing .legal-footer { align-items: flex-start; padding-top: 32px; }
 .center-screen { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
 .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--gold); animation: spin 0.8s linear infinite; }
@@ -200,6 +199,15 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .activity-group.negative .activity-tile { background: rgba(255, 122, 122, 0.14); }
 .activity-group.custom .activity-tile { background: rgba(185, 166, 255, 0.14); }
 .activity-tile .flag { width: 24px; height: 24px; }
+.activity-icon { display: block; width: 22px; height: 22px; }
+.activity-group.positive .activity-tile { color: var(--good); }
+.activity-group.moderation .activity-tile { color: var(--gold); }
+.activity-group.negative .activity-tile { color: #ff8f8f; }
+/* Settings' rules list: the icon inline with the text, in its group's color. */
+.rule-item .activity-icon { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; margin-right: 2px; }
+.rule-item.positive .activity-icon { color: var(--good); }
+.rule-item.moderation .activity-icon { color: var(--gold); }
+.rule-item.negative .activity-icon { color: #ff8f8f; }
 .activity-text { flex: 1; min-width: 0; }
 .activity-label { font-weight: 800; }
 .activity-rule { font-size: 0.8rem; color: var(--muted); }
@@ -262,7 +270,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .rule-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
 .rule-list li:first-child .rule-row { border-top: 0; }
 .rule-row.editable { cursor: pointer; }
-.rule-row.off .activity-emoji, .rule-row.off .rule-text { opacity: 0.45; }
+.rule-row.off .activity-emoji, .rule-row.off .activity-tile, .rule-row.off .rule-text { opacity: 0.45; }
 .rule-row input { width: 20px; height: 20px; flex: none; accent-color: var(--gold); margin: 0; }
 .rule-row input:disabled { cursor: default; }
 .rule-text { display: flex; flex-direction: column; min-width: 0; }
