@@ -65,9 +65,9 @@ export function PrivacyPage() {
       <h2>What we collect</h2>
       <h3>From your Google account</h3>
       <p>
-        When you sign in with Google we receive your <strong>name</strong>, <strong>email address</strong>,{" "}
-        <strong>profile photo URL</strong>, and Google’s account identifier for you. We don’t request access to your
-        contacts, files, calendar, or anything else in your Google account.
+        When you sign in with Google we receive your <strong>name</strong>, <strong>email address</strong>, and
+        Google’s account identifier for you. Google also sends the address of your profile photo, which we don’t
+        store. We don’t request access to your contacts, files, calendar, or anything else in your Google account.
       </p>
       <h3>What you log</h3>
       <ul>
@@ -115,8 +115,7 @@ export function PrivacyPage() {
       <ul>
         <li>
           <strong>Other members of your leagues</strong> see your name and running total score. They do
-          <strong>not</strong> see which activities you logged, your profile photo, your email address, or your
-          timezone.
+          <strong>not</strong> see which activities you logged, your email address, or your timezone.
         </li>
         <li>
           <strong>Anyone with a league’s invite link</strong> who signs in can see that league’s name and member count

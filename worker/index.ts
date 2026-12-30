@@ -31,7 +31,6 @@ interface UserRow {
   google_name?: string;
   display_name?: string | null;
   email: string;
-  picture: string | null;
   timezone: string | null;
   start_date: string | null;
 }
@@ -179,7 +178,7 @@ api.use("*", async (c, next) => {
 
 async function loadUser(env: Env, userId: string): Promise<UserRow> {
   const user = await env.DB.prepare(
-    "SELECT id, COALESCE(display_name, name) AS name, email, picture, timezone, start_date FROM users WHERE id = ?",
+    "SELECT id, COALESCE(display_name, name) AS name, email, timezone, start_date FROM users WHERE id = ?",
   )
     .bind(userId)
     .first<UserRow>();
@@ -191,7 +190,7 @@ async function meState(env: Env, userId: string) {
   const at = new Date();
   const [userRes, entriesRes, checkinsRes, leaguesRes, rulesRes, customRes] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT id, COALESCE(display_name, name) AS name, name AS google_name, display_name, email, picture,
+      `SELECT id, COALESCE(display_name, name) AS name, name AS google_name, display_name, email,
               timezone, start_date, reminders_enabled
        FROM users WHERE id = ?`,
     ).bind(userId),
@@ -226,7 +225,6 @@ async function meState(env: Env, userId: string) {
       googleName: user.google_name,
       hasCustomName: user.display_name != null,
       email: user.email,
-      picture: user.picture,
       timezone: user.timezone,
       remindersEnabled: user.reminders_enabled === 1,
     },
@@ -493,7 +491,7 @@ api.get("/leagues/:id", async (c) => {
   const at = new Date();
   const [usersRes, entriesRes, checkinsRes, rulesRes, customRes] = await c.env.DB.batch([
     c.env.DB.prepare(
-      `SELECT u.id, COALESCE(u.display_name, u.name) AS name, u.email, u.picture, u.timezone, u.start_date, m.role
+      `SELECT u.id, COALESCE(u.display_name, u.name) AS name, u.email, u.timezone, u.start_date, m.role
        FROM league_members m JOIN users u ON u.id = m.user_id WHERE m.league_id = ?`,
     ).bind(leagueId),
     c.env.DB.prepare(
@@ -523,7 +521,7 @@ api.get("/leagues/:id", async (c) => {
     .map((u) => {
       const s = scorePlayer(u, entries, checkins, at, rules, season, custom.all);
       const role: LeagueRole = u.id === league.owner_id ? "commissioner" : u.role === "co" ? "co" : "member";
-      return { userId: u.id, name: u.name, picture: u.picture, role, score: s.total };
+      return { userId: u.id, name: u.name, role, score: s.total };
     })
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 

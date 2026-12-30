@@ -56,15 +56,15 @@ async function startSession(c: Context<AppEnv>, userId: string): Promise<void> {
 
 async function upsertUser(
   env: Env,
-  profile: { sub: string; email: string; name: string; picture: string | null },
+  profile: { sub: string; email: string; name: string },
 ): Promise<string> {
   const row = await env.DB.prepare(
-    `INSERT INTO users (id, google_sub, email, name, picture, created_at, unsubscribe_token)
-     VALUES (?, ?, ?, ?, ?, ?, lower(hex(randomblob(16))))
-     ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture
+    `INSERT INTO users (id, google_sub, email, name, created_at, unsubscribe_token)
+     VALUES (?, ?, ?, ?, ?, lower(hex(randomblob(16))))
+     ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name
      RETURNING id`,
   )
-    .bind(crypto.randomUUID(), profile.sub, profile.email, profile.name, profile.picture, Date.now())
+    .bind(crypto.randomUUID(), profile.sub, profile.email, profile.name, Date.now())
     .first<{ id: string }>();
   return row!.id;
 }
@@ -142,8 +142,8 @@ authRoutes.get("/callback", async (c) => {
   const userId = await upsertUser(c.env, {
     sub: String(claims.sub),
     email: String(claims.email),
+    // Google's token also carries a profile photo address; Quittah doesn't keep it.
     name: String(claims.name ?? claims.email),
-    picture: typeof claims.picture === "string" ? claims.picture : null,
   });
   await startSession(c, userId);
   return c.redirect(safePath(expected.redirect));
@@ -165,7 +165,6 @@ authRoutes.get("/dev", async (c) => {
     sub: `dev:${name.toLowerCase()}`,
     email: `${name.toLowerCase().replace(/\W+/g, ".")}@dev.local`,
     name,
-    picture: null,
   });
   await startSession(c, userId);
   return c.redirect(safePath(c.req.query("redirect")));

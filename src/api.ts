@@ -10,7 +10,6 @@ export interface Me {
     googleName: string;
     hasCustomName: boolean;
     email: string;
-    picture: string | null;
     timezone: string | null;
     remindersEnabled: boolean;
   };
@@ -48,7 +47,6 @@ export interface LeagueView {
   standings: {
     userId: string;
     name: string;
-    picture: string | null;
     role: LeagueRole;
     score: number;
   }[];
