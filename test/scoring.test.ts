@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dayPoints, pointsFor, type ActivityType } from "../shared/rules";
-import { addDays, canLog, isLocked, localNow, runningTotal, summarizeWeek, weekStart } from "../shared/week";
+import { addDays, canLog, isLocked, isSunday, localNow, runningTotal, summarizeWeek, sundaysBetween, weekStart } from "../shared/week";
 
 describe("pointsFor", () => {
   it("deducts 50 per drink", () => {
@@ -167,5 +167,16 @@ describe("runningTotal with a season", () => {
   it("gives 0 to a player who joined after the season ended", () => {
     const after = { ...data, startDate: "2027-01-10" };
     expect(runningTotal(after, { date: "2027-01-12", hour: 9 }, undefined, season)).toBe(0);
+  });
+});
+
+describe("season end dates", () => {
+  it("knows Sundays", () => {
+    expect(isSunday("2027-01-03")).toBe(true);
+    expect(isSunday("2027-01-04")).toBe(false);
+  });
+  it("lists Sundays in a range, including today if it's Sunday", () => {
+    expect(sundaysBetween("2026-12-30", "2027-01-17")).toEqual(["2027-01-03", "2027-01-10", "2027-01-17"]);
+    expect(sundaysBetween("2027-01-03", "2027-01-09")).toEqual(["2027-01-03"]);
   });
 });

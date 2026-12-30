@@ -210,7 +210,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(126, 231, 135, 0); } 100% { box-shadow: 0 0 0 0 rgba(126, 231, 135, 0); } }
 
 .leaderboard { list-style: none; margin: 14px 0 0; padding: 0; }
-.lb-head { display: grid; grid-template-columns: 2.4rem 1fr auto; gap: 8px; }
+.lb-head { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .lb-row {
   display: grid; grid-template-columns: 2.4rem 32px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; align-items: center;
   grid-template-areas: "name name name name" "rank avatar meta score";
@@ -219,7 +219,6 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .lb-row .rank { grid-area: rank; }
 .lb-avatar { grid-area: avatar; display: flex; }
 .lb-row .player-name { grid-area: name; }
-.lb-row .player-meta { grid-area: meta; }
 .lb-row .score { grid-area: score; }
 .lb-row { padding: 10px; border-radius: 12px; margin-bottom: 6px; background: var(--bg-2); border: 1px solid var(--line); }
 .lb-row.me { border-color: var(--gold); }
@@ -313,7 +312,6 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .danger-zone .btn { margin-top: 10px; }
 
 @media (max-width: 420px) {
-  .lb-head { grid-template-columns: 2rem 1fr auto; }
   .lb-row { grid-template-columns: 2rem 32px minmax(0, 1fr) auto; column-gap: 8px; }
   .card { padding: 16px 14px; }
   .round { width: 38px; height: 38px; }

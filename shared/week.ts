@@ -46,6 +46,18 @@ export function weekStart(date: string): string {
   return addDays(date, -((dow + 6) % 7));
 }
 
+/** Weeks end on Sunday, so a season ends on one too. */
+export function isSunday(date: string): boolean {
+  return new Date(`${date}T00:00:00Z`).getUTCDay() === 0;
+}
+
+/** Sundays from `from` through `to`, inclusive. */
+export function sundaysBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = addDays(weekStart(from), 6); d <= to; d = addDays(d, 7)) out.push(d);
+  return out;
+}
+
 /** A day stays open through the end of the following day (e.g. Tuesday locks at midnight ending Wednesday). */
 export function isLocked(date: string, now: Pick<LocalNow, "date">): boolean {
   return now.date > addDays(date, 1);

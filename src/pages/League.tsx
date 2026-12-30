@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ACTIVITIES, ACTIVITY_GROUPS, type ActivityType } from "../../shared/rules";
 import { api, ApiError, type LeagueRole, type LeagueView, type Me } from "../api";
 import { Avatar } from "../App";
+import { addDays, sundaysBetween } from "../../shared/week";
 import { formatDay, formatRange } from "../dates";
 import { FitName } from "../FitName";
 import { Link, navigate } from "../router";
@@ -98,7 +99,6 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
 
         <ol className="leaderboard">
           <li className="lb-head" aria-hidden="true">
-            <span />
             <span>Player</span>
             <span className="num">Total</span>
           </li>
@@ -107,9 +107,6 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
               <span className="rank">{medal(ranks[i])}</span>
               <span className="lb-avatar"><Avatar name={s.name} picture={s.picture} size={32} /></span>
               <span className="player-name"><FitName name={s.name} /></span>
-              <span className="player-meta">
-                <RoleBadge role={s.role} />
-              </span>
               <span className={`num score ${s.score < 0 ? "neg" : ""}`}>{s.score.toLocaleString()}</span>
             </li>
           ))}
@@ -151,6 +148,8 @@ function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: strin
   const season = view.league.season;
   const running = season !== null && !season.ended;
   const [end, setEnd] = useState(running ? season.end : "");
+  // Seasons end on a Sunday, up to a year out.
+  const sundays = sundaysBetween(today, addDays(today, 366));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -186,8 +185,17 @@ function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: strin
       </p>
       <form className="season-form" onSubmit={save}>
         <label className="season-field">
-          <span className="small muted">{running ? "Season ends" : "End date"}</span>
-          <input type="date" value={end} min={today} required onChange={(e) => setEnd(e.target.value)} />
+          <span className="small muted">{running ? "Season ends Sunday" : "Ends Sunday"}</span>
+          <select value={end} required onChange={(e) => setEnd(e.target.value)}>
+            {!running && <option value="">Pick a Sunday…</option>}
+            {running && !sundays.includes(season.end) && <option value={season.end}>{formatDay(season.end)}</option>}
+            {sundays.map((d) => (
+              <option key={d} value={d}>
+                {formatDay(d)}
+                {d === today ? " (today)" : ""}
+              </option>
+            ))}
+          </select>
         </label>
         <button
           className="btn"

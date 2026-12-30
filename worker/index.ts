@@ -4,6 +4,7 @@ import { countedAt, localMidnightUtc, parseDisabled, type RulesChange } from "..
 import {
   addDays,
   canLog,
+  isSunday,
   isValidTimeZone,
   localNow,
   runningTotal,
@@ -485,6 +486,7 @@ api.put("/leagues/:id/season", async (c) => {
   const today = localNow(new Date(), user.timezone ?? "UTC").date;
   if (body.end < today) return c.json({ error: "The season can't end before today." }, 400);
   if (body.end > addDays(today, 366)) return c.json({ error: "A season can last up to a year." }, 400);
+  if (!isSunday(body.end)) return c.json({ error: "A season has to end on a Sunday." }, 400);
   const current = seasonOf(league);
   const start = current && today <= current.to ? current.from : today;
   await c.env.DB.prepare("UPDATE leagues SET season_start = ?, season_end = ? WHERE id = ?")
