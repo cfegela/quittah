@@ -9,6 +9,8 @@ export interface Env {
   CANONICAL_HOST: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
+  /** Used to pick emoji for custom activities. Optional; without it they get a default. */
+  ANTHROPIC_API_KEY?: string;
   /** "true" enables /auth/dev on localhost. Local development only. */
   DEV_LOGIN?: string;
 }

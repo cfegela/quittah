@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { customPoints, customType, describeCustom, validateCustom } from "../shared/custom";
 import { dayPoints, pointsFor, type ActivityType } from "../shared/rules";
 import { addDays, canLog, isLocked, isSunday, localNow, runningTotal, summarizeWeek, sundaysBetween, weekStart } from "../shared/week";
 
@@ -135,7 +136,9 @@ describe("runningTotal", () => {
     const data = { startDate: "2026-12-21", entries, checkins: new Set(["2026-12-21", "2026-12-28"]) };
     const noSalad = new Set<ActivityType>(["drink"]);
     // Salads stopped counting this week only.
-    const total = runningTotal(data, { date: "2026-12-29", hour: 9 }, (w) => (w === "2026-12-28" ? noSalad : undefined));
+    const total = runningTotal(data, { date: "2026-12-29", hour: 9 }, {
+      countedFor: (w) => (w === "2026-12-28" ? noSalad : undefined),
+    });
     expect(total).toBe(550 + 500);
   });
 });
@@ -151,22 +154,22 @@ describe("runningTotal with a season", () => {
   const season = { from: "2026-12-30", to: "2027-01-06" };
 
   it("counts only season days, with 500 for each week of the season", () => {
-    expect(runningTotal(data, { date: "2026-12-31", hour: 9 }, undefined, season)).toBe(500 + 50);
-    expect(runningTotal(data, { date: "2027-01-06", hour: 9 }, undefined, season)).toBe(500 + 50 + 500 + 50);
+    expect(runningTotal(data, { date: "2026-12-31", hour: 9 }, { window: season })).toBe(500 + 50);
+    expect(runningTotal(data, { date: "2027-01-06", hour: 9 }, { window: season })).toBe(500 + 50 + 500 + 50);
   });
 
   it("freezes once the season is over", () => {
-    expect(runningTotal(data, { date: "2027-01-20", hour: 9 }, undefined, season)).toBe(1100);
+    expect(runningTotal(data, { date: "2027-01-20", hour: 9 }, { window: season })).toBe(1100);
   });
 
   it("starts a player who joins mid-season with that week's 500", () => {
     const late = { ...data, startDate: "2027-01-05" };
-    expect(runningTotal(late, { date: "2027-01-06", hour: 9 }, undefined, season)).toBe(500 + 50);
+    expect(runningTotal(late, { date: "2027-01-06", hour: 9 }, { window: season })).toBe(500 + 50);
   });
 
   it("gives 0 to a player who joined after the season ended", () => {
     const after = { ...data, startDate: "2027-01-10" };
-    expect(runningTotal(after, { date: "2027-01-12", hour: 9 }, undefined, season)).toBe(0);
+    expect(runningTotal(after, { date: "2027-01-12", hour: 9 }, { window: season })).toBe(0);
   });
 });
 
@@ -178,5 +181,46 @@ describe("season end dates", () => {
   it("lists Sundays in a range, including today if it's Sunday", () => {
     expect(sundaysBetween("2026-12-30", "2027-01-17")).toEqual(["2027-01-03", "2027-01-10", "2027-01-17"]);
     expect(sundaysBetween("2027-01-03", "2027-01-09")).toEqual(["2027-01-03"]);
+  });
+});
+
+describe("custom activities", () => {
+  const meditate = { label: "Meditate", unit: "10 min", firstPoints: 25, afterPoints: 25, dailyMax: 3 };
+  const soda = { label: "Soda", unit: "can", firstPoints: 25, afterPoints: -25, dailyMax: null };
+
+  it("scores with a daily limit and a different first entry", () => {
+    expect(customPoints(meditate, 0)).toBe(0);
+    expect(customPoints(meditate, 2)).toBe(50);
+    expect(customPoints(meditate, 5)).toBe(75); // capped at 3
+    expect(customPoints(soda, 1)).toBe(25);
+    expect(customPoints(soda, 3)).toBe(-25);
+  });
+
+  it("describes the scoring like the built-in activities", () => {
+    expect(describeCustom(meditate)).toBe("+25 per 10 min, up to 3 a day");
+    expect(describeCustom(soda)).toBe("+25 first can of the day, −25 after");
+    expect(describeCustom({ ...meditate, dailyMax: 1 })).toBe("+25, once a day");
+  });
+
+  it("validates what a commissioner enters", () => {
+    expect(validateCustom({ ...meditate, label: "  Deep   breaths " })).toMatchObject({ label: "Deep breaths" });
+    expect(validateCustom({ ...meditate, label: "" })).toHaveProperty("error");
+    expect(validateCustom({ ...meditate, firstPoints: 1.5 })).toHaveProperty("error");
+    expect(validateCustom({ ...meditate, firstPoints: 0, afterPoints: 0 })).toHaveProperty("error");
+    expect(validateCustom({ ...meditate, dailyMax: 0 })).toHaveProperty("error");
+    expect(validateCustom({ ...soda, dailyMax: 1 })).toMatchObject({ afterPoints: 25 });
+  });
+
+  it("counts in a league's total only when passed in", () => {
+    const a = { ...meditate, id: "m1", type: customType("m1"), emoji: "🧘" };
+    const entries = [
+      { date: "2026-12-30", type: a.type },
+      { date: "2026-12-30", type: a.type },
+      { date: "2026-12-30", type: "salad" },
+    ];
+    const data = { startDate: "2026-12-28", entries, checkins: new Set(["2026-12-30"]) };
+    const now = { date: "2026-12-30", hour: 9 };
+    expect(runningTotal(data, now)).toBe(550);
+    expect(runningTotal(data, now, { custom: [a] })).toBe(600);
   });
 });

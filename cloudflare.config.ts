@@ -30,6 +30,8 @@ export default defineConfig((ctx) => ({
 			LEAGUE_ROOM: bindings.durableObject({ worker: "quittah", exportName: "LeagueRoom" }),
 			GOOGLE_CLIENT_ID: bindings.secret(),
 			GOOGLE_CLIENT_SECRET: bindings.secret(),
+			// ANTHROPIC_API_KEY (optional secret, not declared here so it isn't required): lets Claude pick
+			// emoji for custom league activities. Set it on the live Worker; without it they get ⭐.
 			// Enables the /auth/dev sign-in shortcut (also restricted to localhost). Never on in production.
 			DEV_LOGIN: bindings.text(ctx.mode === "development" ? "true" : "false"),
 		},

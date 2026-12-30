@@ -78,6 +78,13 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 - Commissioners choose which activities count in their league on the league page. Leaderboards score each player under that league's rules. The Home page's total always counts every activity, and the league list shows your score in each league.
 - Rule changes are stored in `league_rule_changes` (what's turned **off**, so new activities count by default). The current week always uses the current rules. Each past week uses the rules in effect when that week ended in the player's timezone (`shared/leagueRules.ts`).
 
+## Custom activities
+
+- Commissioners and co-commissioners can add up to 20 custom activities to a league from the Scoring card ("+ Add Custom Activity"). Each has a name, what one entry is ("10 min", "glass"), points for the first entry each day, points for each one after, and an optional daily limit.
+- Claude (`claude-opus-5-5`, low effort) picks the emoji from the name when the activity is created (`worker/emoji.ts`). This needs the optional `ANTHROPIC_API_KEY` secret on the live Worker: `npx cf workers secrets update ANTHROPIC_API_KEY --worker quittah --type secret_text`. Without it, or if the call fails, the activity gets ⭐. Locally the key isn't loaded, so activities always get ⭐.
+- Players log custom activities on the Home page, under each league's name. They count only in that league's score, never in the Home total, and they always count (the league's on/off switches are for the built-in activities).
+- Deleting a custom activity stops new logs. Entries already logged keep counting, so past standings don't change. Custom activities live in `league_activities`; their entries use the type `custom:<id>` (`shared/custom.ts`).
+
 ## Seasons
 
 - The commissioner can start a season from the league page by picking an end date, which is always a Sunday so seasons end with a full week. The season starts that day (the commissioner's local date) and runs through the end date, ending at midnight in each player's own timezone.

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { ACTIVITIES, ACTIVITY_GROUPS, WEEKLY_START_POINTS, pointsFor, type ActivityType } from "../../shared/rules";
+import { customPoints, describeCustom } from "../../shared/custom";
+import { ACTIVITIES, ACTIVITY_GROUPS, WEEKLY_START_POINTS, pointsFor } from "../../shared/rules";
 import { addDays, type DaySummary } from "../../shared/week";
 import { formatRange } from "../dates";
 import { api, type Me } from "../api";
@@ -79,44 +80,53 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
             <ul className="activities">
               {ACTIVITIES.filter((a) => a.group === g.group).map((a) => {
                 const count = day.counts[a.type] ?? 0;
-                const atMax = a.dailyMax !== null && count >= a.dailyMax;
-                const next = pointsFor(a.type, count + 1) - pointsFor(a.type, count);
                 return (
-                  <li key={a.type} className="activity">
-                    <span className="activity-emoji" aria-hidden="true">{a.emoji}</span>
-                    <div className="activity-text">
-                      <div className="activity-label">{a.label}</div>
-                      <div className="activity-rule">{a.rule}</div>
-                    </div>
-                    <div className="counter">
-                      <button
-                        className="round"
-                        aria-label={`Remove one ${a.unit}`}
-                        disabled={busy || count === 0}
-                        onClick={() => run(() => api.removeEntry(date, a.type as ActivityType))}
-                      >
-                        −
-                      </button>
-                      <span className="count" aria-label={`${count} logged`}>
-                        {count}
-                        {a.dailyMax !== null && <small>/{a.dailyMax}</small>}
-                      </span>
-                      <button
-                        className={`round add ${next < 0 ? "costs" : "earns"}`}
-                        aria-label={`Log one ${a.unit} (${formatPoints(next)})`}
-                        title={atMax ? "Daily limit reached" : `${formatPoints(next)} points`}
-                        disabled={busy || atMax}
-                        onClick={() => run(() => api.addEntry(date, a.type as ActivityType))}
-                      >
-                        +
-                      </button>
-                    </div>
-                  </li>
+                  <ActivityRow
+                    key={a.type}
+                    emoji={a.emoji}
+                    label={a.label}
+                    rule={a.rule}
+                    unit={a.unit}
+                    dailyMax={a.dailyMax}
+                    count={count}
+                    next={pointsFor(a.type, count + 1) - pointsFor(a.type, count)}
+                    busy={busy}
+                    onAdd={() => run(() => api.addEntry(date, a.type))}
+                    onRemove={() => run(() => api.removeEntry(date, a.type))}
+                  />
                 );
               })}
             </ul>
           </section>
         ))}
+
+        {me.leagues
+          .filter((l) => l.customActivities.length > 0)
+          .map((l) => (
+            <section key={l.id} className="activity-group custom" aria-label={`${l.name} activities`}>
+              <h3 className="group-label">{l.name} only</h3>
+              <ul className="activities">
+                {l.customActivities.map((a) => {
+                  const count = day.counts[a.type] ?? 0;
+                  return (
+                    <ActivityRow
+                      key={a.id}
+                      emoji={a.emoji}
+                      label={a.label}
+                      rule={describeCustom(a)}
+                      unit={a.unit}
+                      dailyMax={a.dailyMax}
+                      count={count}
+                      next={customPoints(a, count + 1) - customPoints(a, count)}
+                      busy={busy}
+                      onAdd={() => run(() => api.addEntry(date, a.type))}
+                      onRemove={() => run(() => api.removeEntry(date, a.type))}
+                    />
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
 
         {error && <p className="error">{error}</p>}
 
@@ -134,6 +144,50 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
 
       <Leagues me={me} />
     </div>
+  );
+}
+
+function ActivityRow(props: {
+  emoji: string;
+  label: string;
+  rule: string;
+  unit: string;
+  dailyMax: number | null;
+  count: number;
+  /** Points the next entry would add (negative if it costs points). */
+  next: number;
+  busy: boolean;
+  onAdd: () => void;
+  onRemove: () => void;
+}) {
+  const { emoji, label, rule, unit, dailyMax, count, next, busy } = props;
+  const atMax = dailyMax !== null && count >= dailyMax;
+  return (
+    <li className="activity">
+      <span className="activity-emoji" aria-hidden="true">{emoji}</span>
+      <div className="activity-text">
+        <div className="activity-label">{label}</div>
+        <div className="activity-rule">{rule}</div>
+      </div>
+      <div className="counter">
+        <button className="round" aria-label={`Remove one ${unit}`} disabled={busy || count === 0} onClick={props.onRemove}>
+          −
+        </button>
+        <span className="count" aria-label={`${count} logged`}>
+          {count}
+          {dailyMax !== null && <small>/{dailyMax}</small>}
+        </span>
+        <button
+          className={`round add ${next < 0 ? "costs" : "earns"}`}
+          aria-label={`Log one ${unit} (${formatPoints(next)})`}
+          title={atMax ? "Daily limit reached" : `${formatPoints(next)} points`}
+          disabled={busy || atMax}
+          onClick={props.onAdd}
+        >
+          +
+        </button>
+      </div>
+    </li>
   );
 }
 

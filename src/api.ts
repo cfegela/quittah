@@ -1,3 +1,4 @@
+import type { CustomActivity, CustomActivityInput } from "../shared/custom";
 import type { ActivityType } from "../shared/rules";
 import type { DaySummary, WeekSummary } from "../shared/week";
 
@@ -19,7 +20,15 @@ export interface Me {
   /** Running total since the player started, with 500 added every Monday. */
   total: number;
   week: WeekSummary;
-  leagues: { id: string; name: string; memberCount: number; score: number; seasonEnded: boolean }[];
+  leagues: {
+    id: string;
+    name: string;
+    memberCount: number;
+    score: number;
+    seasonEnded: boolean;
+    /** Custom activities you can log for this league. They count only in its score. */
+    customActivities: CustomActivity[];
+  }[];
 }
 
 export type LeagueRole = "commissioner" | "co" | "member";
@@ -35,6 +44,7 @@ export interface LeagueView {
     season: { start: string; end: string; ended: boolean } | null;
   };
   activities: { type: ActivityType; counted: boolean }[];
+  customActivities: CustomActivity[];
   standings: {
     userId: string;
     name: string;
@@ -76,12 +86,19 @@ export const api = {
   setTimezone: (timezone: string) => request<Me>("PUT", "/me", { timezone }),
   setReminders: (reminders: boolean) => request<Me>("PUT", "/me", { reminders }),
   setDisplayName: (displayName: string | null) => request<Me>("PUT", "/me", { displayName }),
-  addEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries", { date, type }),
-  removeEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries/remove", { date, type }),
+  addEntry: (date: string, type: string) => request<Me>("POST", "/entries", { date, type }),
+  removeEntry: (date: string, type: string) => request<Me>("POST", "/entries/remove", { date, type }),
   createLeague: (name: string) => request<{ id: string }>("POST", "/leagues", { name }),
   league: (id: string) => request<LeagueView>("GET", `/leagues/${encodeURIComponent(id)}`),
   setLeagueActivities: (id: string, counted: ActivityType[]) =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/activities`, { counted }),
+  addCustomActivity: (id: string, activity: CustomActivityInput) =>
+    request<{ ok: true; id: string; emoji: string }>("POST", `/leagues/${encodeURIComponent(id)}/custom-activities`, activity),
+  deleteCustomActivity: (id: string, activityId: string) =>
+    request<{ ok: true }>(
+      "DELETE",
+      `/leagues/${encodeURIComponent(id)}/custom-activities/${encodeURIComponent(activityId)}`,
+    ),
   setSeason: (id: string, end: string) =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/season`, { end }),
   setMemberRole: (id: string, memberId: string, role: "co" | "member") =>

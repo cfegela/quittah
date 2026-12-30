@@ -13,6 +13,7 @@
     "db:migrate:remote": "cf d1 migrations apply c38ade0b-7bee-4240-9109-f49974bad627"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "hono": "^5.0.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

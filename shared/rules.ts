@@ -67,7 +67,8 @@ export function isActivityType(v: unknown): v is ActivityType {
   return typeof v === "string" && v in ACTIVITY_BY_TYPE;
 }
 
-export type DayCounts = Partial<Record<ActivityType, number>>;
+/** Entries per activity on one day, keyed by entry type (built-in activity types and custom ones). */
+export type DayCounts = { [type: string]: number | undefined };
 
 /** Points earned for `count` entries of one activity on a single day. */
 export function pointsFor(type: ActivityType, count: number): number {

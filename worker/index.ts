@@ -1,6 +1,8 @@
 import { Hono, type Context } from "hono";
 import { ACTIVITIES, ACTIVITY_BY_TYPE, isActivityType, type ActivityType } from "../shared/rules";
 import { countedAt, localMidnightUtc, parseDisabled, type RulesChange } from "../shared/leagueRules";
+import { CUSTOM_LIMITS, customIdOf, customType, validateCustom, type CustomActivity } from "../shared/custom";
+import { pickEmoji } from "./emoji";
 import {
   addDays,
   canLog,
@@ -37,7 +39,48 @@ interface UserRow {
 interface EntryRow {
   user_id: string;
   date: string;
-  type: ActivityType;
+  /** A built-in activity type, or "custom:<id>". */
+  type: string;
+}
+
+interface CustomRow {
+  id: string;
+  league_id: string;
+  label: string;
+  emoji: string;
+  unit: string;
+  first_points: number;
+  after_points: number;
+  daily_max: number | null;
+  deleted_at: number | null;
+}
+
+const CUSTOM_COLUMNS = "a.id, a.league_id, a.label, a.emoji, a.unit, a.first_points, a.after_points, a.daily_max, a.deleted_at";
+
+function toCustom(r: CustomRow): CustomActivity {
+  return {
+    id: r.id,
+    type: customType(r.id),
+    label: r.label,
+    emoji: r.emoji,
+    unit: r.unit,
+    firstPoints: r.first_points,
+    afterPoints: r.after_points,
+    dailyMax: r.daily_max,
+  };
+}
+
+/** Custom activities by league. Deleted ones are kept for scoring, since entries logged before still count. */
+function groupCustom(rows: CustomRow[]): Map<string, { all: CustomActivity[]; active: CustomActivity[] }> {
+  const byLeague = new Map<string, { all: CustomActivity[]; active: CustomActivity[] }>();
+  for (const r of rows) {
+    if (!byLeague.has(r.league_id)) byLeague.set(r.league_id, { all: [], active: [] });
+    const g = byLeague.get(r.league_id)!;
+    const a = toCustom(r);
+    g.all.push(a);
+    if (r.deleted_at === null) g.active.push(a);
+  }
+  return byLeague;
 }
 interface CheckinRow {
   user_id: string;
@@ -64,6 +107,7 @@ function scorePlayer(
   at: Date,
   rules?: readonly RulesChange[],
   season?: DateWindow | null,
+  custom?: readonly CustomActivity[],
 ): PlayerScore {
   const tz = user.timezone ?? "UTC";
   const now = localNow(at, tz);
@@ -84,7 +128,7 @@ function scorePlayer(
   };
   const week = summarizeWeek(thisStart, data, now, countedFor(thisStart));
   const lastWeekSummary = summarizeWeek(lastStart, data, now, countedFor(lastStart));
-  const total = runningTotal(data, now, countedFor, season ?? undefined);
+  const total = runningTotal(data, now, { countedFor, window: season ?? undefined, custom });
   return { now, total, week, lastWeekSummary };
 }
 
@@ -148,7 +192,7 @@ async function loadUser(env: Env, userId: string): Promise<UserRow> {
 
 async function meState(env: Env, userId: string) {
   const at = new Date();
-  const [userRes, entriesRes, checkinsRes, leaguesRes, rulesRes] = await env.DB.batch([
+  const [userRes, entriesRes, checkinsRes, leaguesRes, rulesRes, customRes] = await env.DB.batch([
     env.DB.prepare(
       `SELECT id, COALESCE(display_name, name) AS name, name AS google_name, display_name, email, picture,
               timezone, start_date, reminders_enabled
@@ -166,8 +210,13 @@ async function meState(env: Env, userId: string) {
       `SELECT r.league_id, r.effective_at, r.disabled FROM league_rule_changes r
        JOIN league_members m ON m.league_id = r.league_id WHERE m.user_id = ?`,
     ).bind(userId),
+    env.DB.prepare(
+      `SELECT ${CUSTOM_COLUMNS} FROM league_activities a
+       JOIN league_members m ON m.league_id = a.league_id WHERE m.user_id = ? ORDER BY a.label`,
+    ).bind(userId),
   ]);
   const rules = groupRules(rulesRes.results as unknown as RuleRow[]);
+  const custom = groupCustom(customRes.results as unknown as CustomRow[]);
   const user = (userRes.results as unknown as UserRow[])[0];
   const entries = entriesRes.results as unknown as EntryRow[];
   const checkins = checkinsRes.results as unknown as CheckinRow[];
@@ -192,13 +241,16 @@ async function meState(env: Env, userId: string) {
     leagues: (leaguesRes.results as (LeagueSeasonRow & { id: string; name: string; member_count: number })[]).map(
       (l) => {
         const season = seasonOf(l);
+        const c = custom.get(l.id);
         return {
           id: l.id,
           name: l.name,
           memberCount: l.member_count,
-          // Your score under this league's rules, for its season if it has one.
-          score: scorePlayer(user, entries, checkins, at, rules.get(l.id) ?? [], season).total,
+          // Your score under this league's rules and custom activities, for its season if it has one.
+          score: scorePlayer(user, entries, checkins, at, rules.get(l.id) ?? [], season, c?.all).total,
           seasonEnded: season ? score.now.date > season.to : false,
+          // Custom activities you can log for this league.
+          customActivities: c?.active ?? [],
         };
       },
     ),
@@ -303,14 +355,33 @@ async function checkLoggable(c: Context<AppEnv>, date: unknown): Promise<string 
   return date;
 }
 
+/**
+ * The daily limit for an activity this player may log: any built-in one, or a live custom activity
+ * of a league they're in. Null when the activity is unknown or not theirs to log.
+ */
+async function loggableActivity(env: Env, userId: string, type: unknown): Promise<{ max: number | null } | null> {
+  if (isActivityType(type)) return { max: ACTIVITY_BY_TYPE[type].dailyMax };
+  const id = typeof type === "string" ? customIdOf(type) : null;
+  if (!id) return null;
+  const row = await env.DB.prepare(
+    `SELECT a.daily_max FROM league_activities a
+     JOIN league_members m ON m.league_id = a.league_id AND m.user_id = ?
+     WHERE a.id = ? AND a.deleted_at IS NULL`,
+  )
+    .bind(userId, id)
+    .first<{ daily_max: number | null }>();
+  return row ? { max: row.daily_max } : null;
+}
+
 api.post("/entries", async (c) => {
   const userId = c.get("userId");
   const body = await readJson<{ date: string; type: string }>(c);
-  if (!isActivityType(body.type)) return c.json({ error: "Unknown activity" }, 400);
+  const activity = await loggableActivity(c.env, userId, body.type);
+  if (!activity || typeof body.type !== "string") return c.json({ error: "Unknown activity" }, 400);
   const date = await checkLoggable(c, body.date);
   if (date instanceof Response) return date;
 
-  const max = ACTIVITY_BY_TYPE[body.type].dailyMax;
+  const max = activity.max;
   const id = crypto.randomUUID();
   // The count check and insert run as one statement so concurrent taps can't exceed the cap.
   const insert = await c.env.DB.prepare(
@@ -331,7 +402,9 @@ api.post("/entries", async (c) => {
 api.post("/entries/remove", async (c) => {
   const userId = c.get("userId");
   const body = await readJson<{ date: string; type: string }>(c);
-  if (!isActivityType(body.type)) return c.json({ error: "Unknown activity" }, 400);
+  if (!(await loggableActivity(c.env, userId, body.type)) || typeof body.type !== "string") {
+    return c.json({ error: "Unknown activity" }, 400);
+  }
   const date = await checkLoggable(c, body.date);
   if (date instanceof Response) return date;
   await c.env.DB.prepare(
@@ -421,7 +494,7 @@ api.get("/leagues/:id", async (c) => {
   const season = seasonOf(league);
 
   const at = new Date();
-  const [usersRes, entriesRes, checkinsRes, rulesRes] = await c.env.DB.batch([
+  const [usersRes, entriesRes, checkinsRes, rulesRes, customRes] = await c.env.DB.batch([
     c.env.DB.prepare(
       `SELECT u.id, COALESCE(u.display_name, u.name) AS name, u.email, u.picture, u.timezone, u.start_date, m.role
        FROM league_members m JOIN users u ON u.id = m.user_id WHERE m.league_id = ?`,
@@ -437,7 +510,11 @@ api.get("/leagues/:id", async (c) => {
     c.env.DB.prepare("SELECT league_id, effective_at, disabled FROM league_rule_changes WHERE league_id = ?").bind(
       leagueId,
     ),
+    c.env.DB.prepare(`SELECT ${CUSTOM_COLUMNS} FROM league_activities a WHERE a.league_id = ? ORDER BY a.label`).bind(
+      leagueId,
+    ),
   ]);
+  const custom = groupCustom(customRes.results as unknown as CustomRow[]).get(leagueId) ?? { all: [], active: [] };
   const entries = entriesRes.results as unknown as EntryRow[];
   const checkins = checkinsRes.results as unknown as CheckinRow[];
   const rules = groupRules(rulesRes.results as unknown as RuleRow[]).get(leagueId) ?? [];
@@ -447,7 +524,7 @@ api.get("/leagues/:id", async (c) => {
   // Totals only: individual activities stay private.
   const standings = users
     .map((u) => {
-      const s = scorePlayer(u, entries, checkins, at, rules, season);
+      const s = scorePlayer(u, entries, checkins, at, rules, season, custom.all);
       const role: LeagueRole = u.id === league.owner_id ? "commissioner" : u.role === "co" ? "co" : "member";
       return { userId: u.id, name: u.name, picture: u.picture, role, score: s.total };
     })
@@ -464,6 +541,7 @@ api.get("/leagues/:id", async (c) => {
       season: season ? { start: season.from, end: season.to, ended: myToday > season.to } : null,
     },
     activities: ACTIVITIES.map((a) => ({ type: a.type, counted: counted.has(a.type) })),
+    customActivities: custom.active,
     standings,
   });
 });
@@ -515,6 +593,52 @@ api.put("/leagues/:id/activities", async (c) => {
   )
     .bind(leagueId, Date.now(), JSON.stringify(disabled), userId)
     .run();
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  return c.json({ ok: true });
+});
+
+// Commissioners and co-commissioners add custom activities. Claude picks the emoji.
+api.post("/leagues/:id/custom-activities", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  if (!canManage(await roleIn(c.env, leagueId, userId))) {
+    return c.json({ error: "Only commissioners can add activities." }, 403);
+  }
+  const input = validateCustom(await readJson(c));
+  if ("error" in input) return c.json({ error: input.error }, 400);
+  const existing = await c.env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM league_activities WHERE league_id = ? AND deleted_at IS NULL",
+  )
+    .bind(leagueId)
+    .first<{ n: number }>();
+  if ((existing?.n ?? 0) >= CUSTOM_LIMITS.perLeague) {
+    return c.json({ error: `A league can have up to ${CUSTOM_LIMITS.perLeague} custom activities.` }, 409);
+  }
+  const emoji = await pickEmoji(c.env.ANTHROPIC_API_KEY, input);
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare(
+    `INSERT INTO league_activities (id, league_id, label, emoji, unit, first_points, after_points, daily_max, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(id, leagueId, input.label, emoji, input.unit, input.firstPoints, input.afterPoints, input.dailyMax, userId, Date.now())
+    .run();
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  return c.json({ ok: true, id, emoji });
+});
+
+// Deleting stops new logs. Entries already logged keep counting, so past standings don't change.
+api.delete("/leagues/:id/custom-activities/:activityId", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  if (!canManage(await roleIn(c.env, leagueId, userId))) {
+    return c.json({ error: "Only commissioners can delete activities." }, 403);
+  }
+  const res = await c.env.DB.prepare(
+    "UPDATE league_activities SET deleted_at = ? WHERE id = ? AND league_id = ? AND deleted_at IS NULL",
+  )
+    .bind(Date.now(), c.req.param("activityId"), leagueId)
+    .run();
+  if (res.meta.changes === 0) return c.json({ error: "That activity isn't in this league." }, 404);
   c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
   return c.json({ ok: true });
 });

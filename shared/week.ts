@@ -1,3 +1,4 @@
+import { customPoints, type CustomActivity } from "./custom";
 import {
   WEEKLY_START_POINTS,
   dayPoints,
@@ -89,8 +90,8 @@ export interface WeekSummary {
 export interface PlayerData {
   /** Local date the player joined. Days before it are never penalized. */
   startDate: string;
-  /** Entries as (date, type) rows. */
-  entries: { date: string; type: ActivityType }[];
+  /** Entries as (date, type) rows. `type` is a built-in activity type or a custom one. */
+  entries: { date: string; type: string }[];
   /** Dates the player logged at least one activity for. */
   checkins: Set<string>;
 }
@@ -100,6 +101,8 @@ export function summarizeWeek(
   data: PlayerData,
   now: LocalNow,
   counted?: ReadonlySet<ActivityType>,
+  /** A league's custom activities, which always count in that league. Omit them for the overall score. */
+  custom?: readonly CustomActivity[],
 ): WeekSummary {
   const countsByDate = new Map<string, DayCounts>();
   for (const e of data.entries) {
@@ -113,7 +116,8 @@ export function summarizeWeek(
   for (let i = 0; i < 7; i++) {
     const date = addDays(start, i);
     const counts = countsByDate.get(date) ?? {};
-    const points = dayPoints(counts, counted);
+    let points = dayPoints(counts, counted);
+    for (const a of custom ?? []) points += customPoints(a, counts[a.type] ?? 0);
     const checkedIn = data.checkins.has(date);
     let status: DayStatus;
     if (date > now.date) status = "future";
@@ -143,15 +147,19 @@ export interface DateWindow {
 export function runningTotal(
   data: PlayerData,
   now: LocalNow,
-  countedFor?: (weekStart: string) => ReadonlySet<ActivityType> | undefined,
-  window?: DateWindow,
+  opts: {
+    countedFor?: (weekStart: string) => ReadonlySet<ActivityType> | undefined;
+    window?: DateWindow;
+    custom?: readonly CustomActivity[];
+  } = {},
 ): number {
+  const { countedFor, window, custom } = opts;
   const from = window && window.from > data.startDate ? window.from : data.startDate;
   const last = window && window.to < now.date ? window.to : now.date;
   if (from > last) return 0;
   let total = 0;
   for (let w = weekStart(from); w <= last; w = addDays(w, 7)) {
-    const { days } = summarizeWeek(w, data, now, countedFor?.(w));
+    const { days } = summarizeWeek(w, data, now, countedFor?.(w), custom);
     total += WEEKLY_START_POINTS;
     for (const d of days) if (d.date >= from && d.date <= last) total += d.points;
   }
