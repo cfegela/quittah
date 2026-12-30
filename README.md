@@ -51,7 +51,7 @@ npm run typecheck
 ## Deploying to Cloudflare
 
 1. **Sign in:** `npx cf auth login`
-2. **Create the database:** `npx cf d1 create --name quittah`. Put the printed id in `D1_DATABASE_ID` in `cloudflare.config.ts` and in the two `db:migrate:*` scripts in `package.json`. Then run `npm run db:migrate:local` again, since local state is keyed by that id.
+2. **Database:** already created (`D1_DATABASE_ID` in `cloudflare.config.ts`). For a fresh account, run `npx cf d1 create --name quittah` and update that id and the `db:migrate:*` scripts.
 3. **Apply the schema:** `npm run db:migrate:remote`
 4. **Create a Google OAuth client** (Google Cloud Console → APIs & Services → Credentials → OAuth client ID → Web application). Add these authorized redirect URIs:
    - `https://<your-domain>/auth/callback` (for example `https://quittah.<subdomain>.workers.dev/auth/callback`)
@@ -61,7 +61,7 @@ npm run typecheck
    GOOGLE_CLIENT_ID=...
    GOOGLE_CLIENT_SECRET=...
    ```
-   then run `npx cf deploy --secrets-file prod.secrets.env`. Later deploys can just run `npm run deploy`.
+   then run `npx cf deploy --secrets-file prod.secrets.env`. Later deploys can just run `npm run deploy`. To change a secret on the live Worker: `npx cf workers secrets update GOOGLE_CLIENT_SECRET --worker quittah --type secret_text`.
 
 To add a schema change later, run `npx cf d1 migrations create`, then apply it with the migrate scripts.
 

@@ -9,8 +9,8 @@
     "deploy": "cf deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
-    "db:migrate:remote": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000"
+    "db:migrate:local": "cf d1 migrations apply c38ade0b-7bee-4240-9109-f49974bad627 --local",
+    "db:migrate:remote": "cf d1 migrations apply c38ade0b-7bee-4240-9109-f49974bad627"
   },
   "dependencies": {
     "hono": "^5.0.7",

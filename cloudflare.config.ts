@@ -1,7 +1,7 @@
 import { bindings, defineConfig, exports } from "cf/config";
 
-// Replace with the id printed by `npx cf d1 create --name quittah` (and update the db:migrate scripts in package.json).
-const D1_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
+// D1 database id (from `cf d1 create --name quittah`). Also used by the db:migrate scripts in package.json.
+const D1_DATABASE_ID = "c38ade0b-7bee-4240-9109-f49974bad627";
 
 export default defineConfig((ctx) => ({
 	worker: {
@@ -9,6 +9,9 @@ export default defineConfig((ctx) => ({
 		compatibilityDate: "2026-12-01",
 		entrypoint: "worker/index.ts",
 		observability: { enabled: true },
+		workersDev: true,
+		// Google sign-in only allows registered redirect URIs, so preview URLs could not sign in.
+		previewUrls: false,
 		assets: {
 			notFoundHandling: "single-page-application",
 			runWorkerFirst: ["/api/*", "/auth/*"],
