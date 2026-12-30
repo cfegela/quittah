@@ -98,7 +98,7 @@ function Landing({ redirect }: { redirect: string }) {
         </h1>
         <p className="landing-pitch">
           A harm reduction game you play with friends. Everyone gets 500 points every Monday. Make good life choices, keep
-          your points, and climb your league's leaderboard.
+          your points while earning more, and climb your league's leaderboard.
         </p>
         <a className="btn btn-google" href={signInUrl(redirect)}>
           <GoogleMark />
