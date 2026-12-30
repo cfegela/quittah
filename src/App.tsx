@@ -97,10 +97,6 @@ function Landing({ redirect }: { redirect: string }) {
         <GoogleMark />
         {joining ? "Sign in with Google to join" : "Sign in with Google"}
       </a>
-      <p className="consent">
-        For adults 21+. By signing in you agree to our <Link href="/terms">Terms</Link> and{" "}
-        <Link href="/privacy">Privacy Policy</Link>.
-      </p>
       <LegalFooter />
     </div>
   );

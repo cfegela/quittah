@@ -252,8 +252,6 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .copyright a { color: inherit; text-decoration: underline; }
 .legal-footer a { color: var(--muted); }
 .legal-footer a:hover { color: var(--gold); }
-.consent { color: var(--muted); font-size: 0.8rem; max-width: 340px; margin: 0; }
-.consent a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .danger-zone { border-color: rgba(255, 122, 122, 0.35); }
 .danger-zone .btn { margin-top: 10px; }
 
