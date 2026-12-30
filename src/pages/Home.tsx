@@ -302,7 +302,7 @@ function Leagues({ me }: { me: Me }) {
           {me.leagues.map((l) => (
             <li key={l.id}>
               <Link href={`/leagues/${l.id}`} className="league-row">
-                <span className="league-name">🏆 {l.name}</span>
+                <span className="league-name">{l.name}</span>
                 <span className="league-meta">
                   <span className="league-score">
                     {l.score.toLocaleString()}

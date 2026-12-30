@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ACTIVITIES, WEEKLY_START_POINTS } from "../../shared/rules";
-import { ActivityIcon } from "../ActivityIcon";
+import { ActivityIcon, ExtraIcon } from "../ActivityIcon";
 import { api, type Me } from "../api";
 import { Avatar } from "../App";
 import { Link } from "../router";
@@ -99,8 +99,8 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
           {ACTIVITIES.map((a) => (
             <li key={a.type} className={`rule-item ${a.group}`}><ActivityIcon type={a.type} /> <strong>{a.label}:</strong> {a.rule}</li>
           ))}
-          <li>⏰ You can log today or yesterday: each day stays open until midnight the next day.</li>
-          <li>🤝 It's all on the honor system.</li>
+          <li className="rule-item extra"><ExtraIcon name="clock" /> You can log today or yesterday: each day stays open until midnight the next day.</li>
+          <li className="rule-item extra"><ExtraIcon name="honor" /> It's all on the honor system.</li>
         </ul>
       </section>
 
@@ -154,7 +154,7 @@ function ProfileCard({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   return (
     <section className="card">
       <div className="profile">
-        <Avatar name={me.user.name} picture={me.user.picture} size={56} />
+        <Avatar name={me.user.name} size={56} />
         <div className="profile-main">
           {editing ? (
             <form className="name-form" onSubmit={submit}>

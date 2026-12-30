@@ -114,8 +114,8 @@ export function PrivacyPage() {
       <h2>Who can see your information</h2>
       <ul>
         <li>
-          <strong>Other members of your leagues</strong> see your name, profile photo, and running total
-          score. They do <strong>not</strong> see which activities you logged, your email address, or your
+          <strong>Other members of your leagues</strong> see your name and running total score. They do
+          <strong>not</strong> see which activities you logged, your profile photo, your email address, or your
           timezone.
         </li>
         <li>

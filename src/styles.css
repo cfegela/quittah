@@ -208,6 +208,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .rule-item.positive .activity-icon { color: var(--good); }
 .rule-item.moderation .activity-icon { color: var(--gold); }
 .rule-item.negative .activity-icon { color: #ff8f8f; }
+.rule-item.extra .activity-icon { color: var(--muted); }
 .activity-text { flex: 1; min-width: 0; }
 .activity-label { font-weight: 800; }
 .activity-rule { font-size: 0.8rem; color: var(--muted); }
@@ -301,7 +302,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 
 .join-card { text-align: center; padding: 32px 20px; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 24px; }
 .join-card h1 { color: var(--gold); font-size: 2rem; }
-.join-trophy { font-size: 3.5rem; }
+.join-phoenix { display: block; width: 120px; height: 120px; margin: 0 auto 4px; }
 .join-card .btn { margin-top: 12px; }
 
 .profile { display: flex; align-items: center; gap: 14px; }

@@ -68,9 +68,33 @@ const PATHS: Record<ActivityType, ReactNode> = {
 };
 
 export function ActivityIcon({ type }: { type: ActivityType }) {
+  return <LineIcon className="activity-icon">{PATHS[type]}</LineIcon>;
+}
+
+/** Other line icons in the same style, for the scoring rules on Settings. */
+const EXTRA = {
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  honor: (
+    <>
+      <path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6z" />
+      <path d="M9 12l2 2 4-4" />
+    </>
+  ),
+} as const;
+
+export function ExtraIcon({ name }: { name: keyof typeof EXTRA }) {
+  return <LineIcon className="activity-icon">{EXTRA[name]}</LineIcon>;
+}
+
+function LineIcon({ className, children }: { className: string; children: ReactNode }) {
   return (
     <svg
-      className="activity-icon"
+      className={className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -79,7 +103,7 @@ export function ActivityIcon({ type }: { type: ActivityType }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {PATHS[type]}
+      {children}
     </svg>
   );
 }

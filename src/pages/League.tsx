@@ -106,7 +106,7 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
         </p>
         {winners.length > 0 && (
           <div className="season-winner">
-            <span className="season-winner-label">🏆 {winners.length === 1 ? "Season champion" : "Season champions"}</span>
+            <span className="season-winner-label">{winners.length === 1 ? "Season champion" : "Season champions"}</span>
             {winners.map((w) => (
               <span key={w.userId} className="player-name"><FitName name={w.name} /></span>
             ))}

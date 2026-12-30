@@ -73,7 +73,7 @@ export function App() {
         </Link>
         <nav className="topnav">
           <Link href="/settings" className="avatar-link" aria-label="Settings">
-            <Avatar name={me.user.name} picture={me.user.picture} size={34} />
+            <Avatar name={me.user.name} size={34} />
           </Link>
         </nav>
       </header>
@@ -121,21 +121,8 @@ function GoogleMark() {
   );
 }
 
-export function Avatar({ name, picture, size = 36 }: { name: string; picture: string | null; size?: number }) {
-  const [broken, setBroken] = useState(false);
-  if (picture && !broken) {
-    return (
-      <img
-        className="avatar"
-        src={picture}
-        alt=""
-        width={size}
-        height={size}
-        referrerPolicy="no-referrer"
-        onError={() => setBroken(true)}
-      />
-    );
-  }
+/** A gold-to-ember circle with the player's initial. Google profile photos aren't shown. */
+export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   return (
     <span className="avatar avatar-initial" style={{ width: size, height: size, fontSize: size * 0.42 }}>
       {name.trim().charAt(0).toUpperCase() || "?"}
