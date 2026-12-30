@@ -182,6 +182,8 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .round:disabled { opacity: 0.35; cursor: not-allowed; }
 .round.add.earns { background: linear-gradient(180deg, #9af0a0, #3fb950); color: #062b0c; border-color: transparent; }
 .round.add.costs { background: linear-gradient(180deg, #ffb27a, var(--ember)); color: #2a0d00; border-color: transparent; }
+/* In-moderation activities flip from earning to costing, so their button stays one neutral gold. */
+.activity-group.moderation .round.add { background: linear-gradient(180deg, #ffe08a, var(--gold-2)); color: #2a1300; border-color: transparent; }
 
 .checkin { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; text-align: center; }
 .checked { color: var(--good); font-weight: 700; font-size: 0.95rem; }
