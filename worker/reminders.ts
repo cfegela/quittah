@@ -147,7 +147,12 @@ Turn them off: ${unsubscribe}`;
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#16142e;padding:32px 16px">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#221f45;border:1px solid #3a3566;border-radius:18px;padding:28px">
-        <tr><td style="font-size:22px;font-weight:900;color:#ffc53d;padding-bottom:16px">Quittah</td></tr>
+        <tr><td style="padding-bottom:16px">
+          <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+            <td style="padding-right:8px;vertical-align:middle"><img src="${SITE}/phoenix-240.png" width="32" height="32" alt="" style="display:block;border:0"></td>
+            <td style="font-size:22px;font-weight:900;color:#ffc53d;vertical-align:middle">Quittah</td>
+          </tr></table>
+        </td></tr>
         <tr><td style="font-size:16px;line-height:1.5;padding-bottom:8px">Hi ${escapeHtml(first)},</td></tr>
         <tr><td style="font-size:16px;line-height:1.5;padding-bottom:24px">${escapeHtml(lead)}</td></tr>
         <tr><td>
