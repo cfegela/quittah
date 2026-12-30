@@ -1,0 +1,36 @@
+{
+  "name": "quittah",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
+    "db:migrate:remote": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000"
+  },
+  "dependencies": {
+    "hono": "^5.0.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0",
+    "@cloudflare/workers-types": "^5.20261227.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "cf": "^1.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261217.1": true,
+    "esbuild@0.28.2": true
+  }
+}

@@ -1,0 +1,63 @@
+// Scoring rules for Quittah. Shared by the worker (authoritative) and the UI (display).
+
+export const WEEKLY_START_POINTS = 500;
+export const MISSED_DAY_PENALTY = 100;
+/** Local hour on the following day at which a day locks. */
+export const LOG_DEADLINE_HOUR = 12;
+
+export type ActivityType = "drink" | "thc" | "exercise" | "restaurant" | "salad" | "sex";
+
+export interface ActivityDef {
+  type: ActivityType;
+  label: string;
+  unit: string;
+  emoji: string;
+  /** Max entries per day, or null for unlimited. */
+  dailyMax: number | null;
+  /** Short human description of the scoring. */
+  rule: string;
+}
+
+export const ACTIVITIES: ActivityDef[] = [
+  { type: "drink", label: "Alcoholic drink", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each" },
+  { type: "thc", label: "THC", unit: "use", emoji: "🌿", dailyMax: null, rule: "+50 first of the day, −50 after" },
+  { type: "exercise", label: "Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
+  { type: "restaurant", label: "Restaurant meal", unit: "meal", emoji: "🍔", dailyMax: 3, rule: "−50 each, max 3" },
+  { type: "salad", label: "Salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+25, once a day" },
+  { type: "sex", label: "Sexual activity", unit: "time", emoji: "💕", dailyMax: 1, rule: "+50, once a day" },
+];
+
+export const ACTIVITY_BY_TYPE: Record<ActivityType, ActivityDef> = Object.fromEntries(
+  ACTIVITIES.map((a) => [a.type, a]),
+) as Record<ActivityType, ActivityDef>;
+
+export function isActivityType(v: unknown): v is ActivityType {
+  return typeof v === "string" && v in ACTIVITY_BY_TYPE;
+}
+
+export type DayCounts = Partial<Record<ActivityType, number>>;
+
+/** Points earned for `count` entries of one activity on a single day. */
+export function pointsFor(type: ActivityType, count: number): number {
+  if (count <= 0) return 0;
+  switch (type) {
+    case "drink":
+      return -50 * count;
+    case "thc":
+      return 50 - 50 * (count - 1);
+    case "exercise":
+      return 25 * Math.min(count, 4);
+    case "restaurant":
+      return -50 * Math.min(count, 3);
+    case "salad":
+      return 25 * Math.min(count, 1);
+    case "sex":
+      return 50 * Math.min(count, 1);
+  }
+}
+
+export function dayPoints(counts: DayCounts): number {
+  let total = 0;
+  for (const a of ACTIVITIES) total += pointsFor(a.type, counts[a.type] ?? 0);
+  return total;
+}

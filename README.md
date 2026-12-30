@@ -1,0 +1,77 @@
+# Quittah
+
+A gamified harm reduction app. Players start each week with 500 points, log their day, and compete on real-time league leaderboards.
+
+## Rules
+
+| Activity | Points | Daily limit |
+|---|---|---|
+| Weekly starting balance | +500 | resets Monday 00:00 (player's timezone) |
+| Alcoholic drink | −50 each | none |
+| THC, first use of the day | +50 | — |
+| THC, each use after | −50 each | none |
+| Exercise, per 30 min | +25 | 4 (2 hours) |
+| Restaurant meal | −50 each | 3, then blocked |
+| Salad | +25 | 1 |
+| Sexual activity | +50 | 1 |
+| Day not logged by noon the next day | −100 | — |
+
+- Weeks run Monday 00:00:00 to Sunday 23:59:59 in each player's own timezone.
+- A day is "logged" once the player records any activity or taps **Nothing to log**. Each day stays editable until noon the next day, then locks.
+- Scores can go negative. Everything is on the honor system.
+- A player has one weekly score that counts in every league they're in. Someone joining mid-week starts with the full 500, and days before they joined are never penalized.
+- Leaderboards show totals only (this week and last week), never individual activities.
+
+The rules live in `shared/rules.ts` and `shared/week.ts`. The worker and the UI both use them, and `test/scoring.test.ts` covers them.
+
+## Stack
+
+- **Cloudflare Workers** with [Hono](https://hono.dev) for the API (`worker/`), plus static assets for the React SPA (`src/`).
+- **D1** for users, sessions, entries, check-ins and leagues (`migrations/`). Scores are computed from the entry log on read, so rule changes apply consistently and no stored totals can drift.
+- **Durable Objects**: one `LeagueRoom` per league holds the leaderboard WebSockets (hibernatable) and tells clients to refetch whenever a member logs something. Clients also refetch every 5 minutes and when the tab regains focus, so noon penalties show up without anyone logging.
+- **Google sign-in** via OAuth 2.0 / OpenID Connect, with HttpOnly session cookies (SHA-256-hashed tokens in D1).
+- Built and deployed with the [`cf` CLI](https://developers.cloudflare.com/cf/) and the Cloudflare Vite plugin. Configuration is in `cloudflare.config.ts`.
+
+## Local development
+
+```sh
+npm install
+cp .dev.vars.example .dev.vars   # add Google credentials (optional for local use, see below)
+npm run db:migrate:local
+npm run dev                      # http://localhost:5173
+```
+
+You don't need Google credentials locally. In development mode, `http://localhost:5173/auth/dev?name=Alice` signs you in as a test player. Use a second browser profile, for example `?name=Bob`, to try leagues and invites. That route only works in development mode on localhost, and returns 404 in production.
+
+```sh
+npm test          # scoring rules
+npm run typecheck
+```
+
+## Deploying to Cloudflare
+
+1. **Sign in:** `npx cf auth login`
+2. **Create the database:** `npx cf d1 create --name quittah`. Put the printed id in `D1_DATABASE_ID` in `cloudflare.config.ts` and in the two `db:migrate:*` scripts in `package.json`. Then run `npm run db:migrate:local` again, since local state is keyed by that id.
+3. **Apply the schema:** `npm run db:migrate:remote`
+4. **Create a Google OAuth client** (Google Cloud Console → APIs & Services → Credentials → OAuth client ID → Web application). Add these authorized redirect URIs:
+   - `https://<your-domain>/auth/callback` (for example `https://quittah.<subdomain>.workers.dev/auth/callback`)
+   - `http://localhost:5173/auth/callback` (only if you want real Google sign-in locally)
+5. **Deploy with secrets:** create `prod.secrets.env` (git-ignored) containing
+   ```
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   ```
+   then run `npx cf deploy --secrets-file prod.secrets.env`. Later deploys can just run `npm run deploy`.
+
+To add a schema change later, run `npx cf d1 migrations create`, then apply it with the migrate scripts.
+
+## Layout
+
+```
+cloudflare.config.ts  Worker, bindings, Durable Object exports
+migrations/           D1 schema
+shared/               Scoring rules and date math (used by worker + UI)
+worker/               API (index.ts), Google auth (auth.ts), LeagueRoom Durable Object
+src/                  React SPA: Home (logging), League (live leaderboard), Join, Settings
+public/               Logo and icons (source art in design/)
+```

@@ -1,0 +1,61 @@
+import type { ActivityType } from "../shared/rules";
+import type { DaySummary, WeekSummary } from "../shared/week";
+
+export interface Me {
+  user: { id: string; name: string; email: string; picture: string | null; timezone: string | null };
+  today: string;
+  yesterdayOpen: boolean;
+  yesterday: DaySummary;
+  week: WeekSummary;
+  lastWeek: number | null;
+  leagues: { id: string; name: string; memberCount: number }[];
+}
+
+export interface LeagueView {
+  league: { id: string; name: string; inviteCode: string; isOwner: boolean };
+  standings: { userId: string; name: string; picture: string | null; score: number; lastWeek: number | null }[];
+}
+
+export interface InviteView {
+  league: { id: string; name: string; memberCount: number };
+  isMember: boolean;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "same-origin",
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new ApiError(res.status, data.error ?? `Request failed (${res.status})`);
+  return data as T;
+}
+
+export const api = {
+  me: () => request<Me>("GET", "/me"),
+  setTimezone: (timezone: string) => request<Me>("PUT", "/me", { timezone }),
+  addEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries", { date, type }),
+  removeEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries/remove", { date, type }),
+  checkin: (date: string) => request<Me>("POST", "/checkins", { date }),
+  createLeague: (name: string) => request<{ id: string }>("POST", "/leagues", { name }),
+  league: (id: string) => request<LeagueView>("GET", `/leagues/${encodeURIComponent(id)}`),
+  leaveLeague: (id: string) => request<{ ok: true }>("POST", `/leagues/${encodeURIComponent(id)}/leave`),
+  invite: (code: string) => request<InviteView>("GET", `/invites/${encodeURIComponent(code)}`),
+  joinInvite: (code: string) => request<{ id: string }>("POST", `/invites/${encodeURIComponent(code)}/join`),
+  logout: () => fetch("/auth/logout", { method: "POST", credentials: "same-origin" }),
+};
+
+export function signInUrl(redirect: string): string {
+  return `/auth/login?redirect=${encodeURIComponent(redirect)}`;
+}
