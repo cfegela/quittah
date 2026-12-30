@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { ACTIVITIES, WEEKLY_START_POINTS } from "../../shared/rules";
 import { api, type Me } from "../api";
 import { Avatar } from "../App";
@@ -48,13 +48,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
   return (
     <div className="stack">
       <Link href="/" className="back">← Home</Link>
-      <section className="card profile">
-        <Avatar name={me.user.name} picture={me.user.picture} size={56} />
-        <div>
-          <div className="profile-name">{me.user.name}</div>
-          <div className="muted small">{me.user.email}</div>
-        </div>
-      </section>
+      <ProfileCard me={me} setMe={setMe} />
 
       <section className="card">
         <h2>Timezone</h2>
@@ -120,5 +114,95 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
         <button className="btn btn-ghost danger" onClick={deleteAccount}>Delete my account</button>
       </section>
     </div>
+  );
+}
+
+/** Avatar, display name (editable) and email. */
+function ProfileCard({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(me.user.name);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function saveName(value: string | null) {
+    setSaving(true);
+    setError(null);
+    try {
+      const next = await api.setDisplayName(value);
+      setMe(next);
+      setName(next.user.name);
+      setEditing(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save your name");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === me.user.name) {
+      setEditing(false);
+      setName(me.user.name);
+      return;
+    }
+    void saveName(trimmed === me.user.googleName ? null : trimmed);
+  }
+
+  return (
+    <section className="card">
+      <div className="profile">
+        <Avatar name={me.user.name} picture={me.user.picture} size={56} />
+        <div className="profile-main">
+          {editing ? (
+            <form className="name-form" onSubmit={submit}>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={40}
+                autoFocus
+                aria-label="Display name"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setEditing(false);
+                    setName(me.user.name);
+                  }
+                }}
+              />
+              <button className="btn btn-small" disabled={saving}>Save</button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() => {
+                  setEditing(false);
+                  setName(me.user.name);
+                }}
+              >
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <div className="profile-name-row">
+              <span className="profile-name">{me.user.name}</span>
+              <button className="link-button" onClick={() => setEditing(true)}>Edit name</button>
+            </div>
+          )}
+          <div className="muted small">{me.user.email}</div>
+        </div>
+      </div>
+      <p className="muted small profile-hint">
+        This is the name other players see on leaderboards.
+        {me.user.hasCustomName && (
+          <>
+            {" "}
+            <button className="link-button" disabled={saving} onClick={() => saveName(null)}>
+              Use my Google name ({me.user.googleName})
+            </button>
+          </>
+        )}
+      </p>
+      {error && <p className="error">{error}</p>}
+    </section>
   );
 }

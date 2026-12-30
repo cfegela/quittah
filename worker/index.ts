@@ -22,7 +22,10 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 interface UserRow {
   id: string;
   reminders_enabled?: number;
+  /** Display name if set, else the Google name. */
   name: string;
+  google_name?: string;
+  display_name?: string | null;
   email: string;
   picture: string | null;
   timezone: string | null;
@@ -131,7 +134,7 @@ api.use("*", async (c, next) => {
 
 async function loadUser(env: Env, userId: string): Promise<UserRow> {
   const user = await env.DB.prepare(
-    "SELECT id, name, email, picture, timezone, start_date FROM users WHERE id = ?",
+    "SELECT id, COALESCE(display_name, name) AS name, email, picture, timezone, start_date FROM users WHERE id = ?",
   )
     .bind(userId)
     .first<UserRow>();
@@ -144,7 +147,9 @@ async function meState(env: Env, userId: string) {
   const since = minRelevantDate(at);
   const [userRes, entriesRes, checkinsRes, leaguesRes, rulesRes] = await env.DB.batch([
     env.DB.prepare(
-      "SELECT id, name, email, picture, timezone, start_date, reminders_enabled FROM users WHERE id = ?",
+      `SELECT id, COALESCE(display_name, name) AS name, name AS google_name, display_name, email, picture,
+              timezone, start_date, reminders_enabled
+       FROM users WHERE id = ?`,
     ).bind(userId),
     env.DB.prepare("SELECT user_id, date, type FROM entries WHERE user_id = ? AND date >= ?").bind(userId, since),
     env.DB.prepare("SELECT user_id, date FROM checkins WHERE user_id = ? AND date >= ?").bind(userId, since),
@@ -168,6 +173,8 @@ async function meState(env: Env, userId: string) {
     user: {
       id: user.id,
       name: user.name,
+      googleName: user.google_name,
+      hasCustomName: user.display_name != null,
       email: user.email,
       picture: user.picture,
       timezone: user.timezone,
@@ -242,7 +249,17 @@ api.delete("/me", async (c) => {
 
 api.put("/me", async (c) => {
   const userId = c.get("userId");
-  const body = await readJson<{ timezone: string; reminders: boolean }>(c);
+  const body = await readJson<{ timezone: string; reminders: boolean; displayName: string | null }>(c);
+  if (body.displayName !== undefined) {
+    // An empty name (or null) goes back to the name from Google.
+    const name = typeof body.displayName === "string" ? body.displayName.replace(/\s+/g, " ").trim() : null;
+    if (body.displayName !== null && typeof body.displayName !== "string") return c.json({ error: "Invalid name" }, 400);
+    if (name && name.length > 40) return c.json({ error: "Names can be up to 40 characters." }, 400);
+    await c.env.DB.prepare("UPDATE users SET display_name = ? WHERE id = ?")
+      .bind(name || null, userId)
+      .run();
+    notifyLeaguesOf(c, userId);
+  }
   if (body.timezone !== undefined) {
     if (typeof body.timezone !== "string" || !isValidTimeZone(body.timezone)) {
       return c.json({ error: "Invalid timezone" }, 400);
@@ -383,7 +400,7 @@ api.get("/leagues/:id", async (c) => {
   const since = minRelevantDate(at);
   const [usersRes, entriesRes, checkinsRes, rulesRes] = await c.env.DB.batch([
     c.env.DB.prepare(
-      `SELECT u.id, u.name, u.email, u.picture, u.timezone, u.start_date, m.role
+      `SELECT u.id, COALESCE(u.display_name, u.name) AS name, u.email, u.picture, u.timezone, u.start_date, m.role
        FROM league_members m JOIN users u ON u.id = m.user_id WHERE m.league_id = ?`,
     ).bind(leagueId),
     c.env.DB.prepare(

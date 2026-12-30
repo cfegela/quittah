@@ -2,7 +2,17 @@ import type { ActivityType } from "../shared/rules";
 import type { DaySummary, WeekSummary } from "../shared/week";
 
 export interface Me {
-  user: { id: string; name: string; email: string; picture: string | null; timezone: string | null; remindersEnabled: boolean };
+  user: {
+    id: string;
+    /** What other players see: the display name if set, else the Google name. */
+    name: string;
+    googleName: string;
+    hasCustomName: boolean;
+    email: string;
+    picture: string | null;
+    timezone: string | null;
+    remindersEnabled: boolean;
+  };
   today: string;
   yesterdayOpen: boolean;
   yesterday: DaySummary;
@@ -57,6 +67,7 @@ export const api = {
   deleteAccount: () => request<{ ok: true }>("DELETE", "/me"),
   setTimezone: (timezone: string) => request<Me>("PUT", "/me", { timezone }),
   setReminders: (reminders: boolean) => request<Me>("PUT", "/me", { reminders }),
+  setDisplayName: (displayName: string | null) => request<Me>("PUT", "/me", { displayName }),
   addEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries", { date, type }),
   removeEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries/remove", { date, type }),
   createLeague: (name: string) => request<{ id: string }>("POST", "/leagues", { name }),

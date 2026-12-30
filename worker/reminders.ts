@@ -78,7 +78,7 @@ export async function sendDueReminders(env: Env, at = new Date()): Promise<{ sen
   const [usersRes, checkinsRes] = await env.DB.batch([
     // "Active" = logged something recently, or signed up recently.
     env.DB.prepare(
-      `SELECT id, name, email, timezone, start_date, unsubscribe_token FROM users
+      `SELECT id, COALESCE(display_name, name) AS name, email, timezone, start_date, unsubscribe_token FROM users
        WHERE reminders_enabled = 1 AND timezone IS NOT NULL AND start_date IS NOT NULL AND unsubscribe_token IS NOT NULL
          AND (created_at >= ? OR EXISTS (SELECT 1 FROM checkins c WHERE c.user_id = users.id AND c.date >= ?))`,
     ).bind(recentCutoff, since),
