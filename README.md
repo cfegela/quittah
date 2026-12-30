@@ -80,7 +80,7 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 
 ## Custom activities
 
-- Commissioners and co-commissioners can add up to 20 custom activities to a league from the Scoring card ("+ Add Custom Activity"). Each has a name, a type (Cut back, In moderation, or Do more), points (25, 50, or 100), and increments (each time, per 30 min, or once a day). "Do more" per 30 min stops earning after 2 hours a day, and "In moderation" can't be once a day.
+- Commissioners and co-commissioners can add up to 20 custom activities to a league from the Scoring card ("+ Add Custom Activity"). Each has a name, a type (Cut back, In moderation, or Do more), points (25, 50, or 100), increments (each time or per 30 min), and a limit (none, 1x/day for each-time activities, or 1 or 2 hrs/day for per-30-min ones). "In moderation" can't be 1x/day.
 - Custom activities show a flag in their type's color: red for Cut back, yellow for In moderation, green for Do more.
 - Players log custom activities on the Home page, under each league's name. They count only in that league's score, never in the Home total, and they always count (the league's on/off switches are for the built-in activities).
 - Deleting a custom activity stops new logs. Entries already logged keep counting, so past standings don't change. Custom activities live in `league_activities`; their entries use the type `custom:<id>` (`shared/custom.ts`).

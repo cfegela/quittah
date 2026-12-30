@@ -64,7 +64,8 @@ const formatHours = (h: number) => (h === 1 ? "1 hr" : `${h} hrs`);
 // ---- The choices the Add/Edit form offers, and how they map onto the settings above ----
 
 export type CustomCategory = "negative" | "moderation" | "positive";
-export type CustomIncrement = "each" | "halfHour" | "daily";
+export type CustomIncrement = "each" | "halfHour";
+export type CustomLimit = "none" | "once" | "oneHour" | "twoHours";
 
 export const CATEGORY_CHOICES: { value: CustomCategory; label: string; hint: string }[] = [
   { value: "negative", label: "Cut back", hint: "Costs points every time" },
@@ -75,32 +76,41 @@ export const POINT_CHOICES = [25, 50, 100] as const;
 export const INCREMENT_CHOICES: { value: CustomIncrement; label: string }[] = [
   { value: "each", label: "Each time" },
   { value: "halfHour", label: "Per 30 min" },
-  { value: "daily", label: "Once a day" },
+];
+export const LIMIT_CHOICES: { value: CustomLimit; label: string }[] = [
+  { value: "none", label: "No limit" },
+  { value: "once", label: "1x/day" },
+  { value: "oneHour", label: "1 hr/day" },
+  { value: "twoHours", label: "2 hrs/day" },
 ];
 
-const UNIT = { each: "time", halfHour: "30 min", daily: "day" } as const;
-/** "Do more" in 30-minute steps stops earning after 2 hours a day, like Exercise and Reading. */
-const HALF_HOUR_POSITIVE_MAX = 4;
+const UNIT = { each: "time", halfHour: "30 min" } as const;
+const LIMIT_MAX: Record<CustomLimit, number | null> = { none: null, once: 1, oneHour: 2, twoHours: 4 };
 
 export interface CustomChoices {
   label: string;
   category: CustomCategory;
   points: number;
   increment: CustomIncrement;
+  limit: CustomLimit;
 }
 
-/** "In moderation" needs an "after", so it can't be once a day. */
-export const incrementAllowed = (category: CustomCategory, increment: CustomIncrement) =>
-  !(category === "moderation" && increment === "daily");
+/**
+ * Which limits fit the other choices: 1x/day goes with "each time" (and not "In moderation", which
+ * needs an "after"), and the time limits go with "per 30 min".
+ */
+export function limitAllowed(category: CustomCategory, increment: CustomIncrement, limit: CustomLimit): boolean {
+  if (limit === "none") return true;
+  if (limit === "once") return increment === "each" && category !== "moderation";
+  return increment === "halfHour";
+}
 
 export function fromChoices(c: CustomChoices): CustomActivityInput {
-  const increment = incrementAllowed(c.category, c.increment) ? c.increment : "each";
+  const limit = limitAllowed(c.category, c.increment, c.limit) ? c.limit : "none";
   const p = c.points;
   const [firstPoints, afterPoints] =
     c.category === "negative" ? [-p, -p] : c.category === "moderation" ? [p, -p] : [p, p];
-  const dailyMax =
-    increment === "daily" ? 1 : increment === "halfHour" && c.category === "positive" ? HALF_HOUR_POSITIVE_MAX : null;
-  return { label: c.label, unit: UNIT[increment], firstPoints, afterPoints, dailyMax };
+  return { label: c.label, unit: UNIT[c.increment], firstPoints, afterPoints, dailyMax: LIMIT_MAX[limit] };
 }
 
 /** Which type an activity is, from how it scores. Custom activities show a flag in this type's color. */
@@ -113,9 +123,13 @@ export function toChoices(a: CustomActivityInput): CustomChoices {
   const category = categoryOf(a);
   const size = Math.abs(a.firstPoints) || Math.abs(a.afterPoints);
   const points = POINT_CHOICES.reduce((best, p) => (Math.abs(p - size) < Math.abs(best - size) ? p : best), POINT_CHOICES[0]);
-  const increment: CustomIncrement =
-    a.dailyMax === 1 && category !== "moderation" ? "daily" : a.unit === UNIT.halfHour ? "halfHour" : "each";
-  return { label: a.label, category, points, increment };
+  const increment: CustomIncrement = a.unit === UNIT.halfHour ? "halfHour" : "each";
+  let limit: CustomLimit = "none";
+  if (a.dailyMax !== null) {
+    if (increment === "halfHour") limit = a.dailyMax <= 2 ? "oneHour" : "twoHours";
+    else if (a.dailyMax === 1 && category !== "moderation") limit = "once";
+  }
+  return { label: a.label, category, points, increment, limit };
 }
 
 /** Check and tidy what a commissioner entered. Returns the cleaned activity, or an error to show them. */

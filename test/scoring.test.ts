@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { customPoints, customType, describeCustom, fromChoices, toChoices, validateCustom } from "../shared/custom";
+import {
+  customPoints,
+  customType,
+  describeCustom,
+  fromChoices,
+  limitAllowed,
+  toChoices,
+  validateCustom,
+  type CustomChoices,
+} from "../shared/custom";
 import { dayPoints, pointsFor, type ActivityType } from "../shared/rules";
 import { addDays, canLog, isLocked, isSunday, localNow, runningTotal, summarizeWeek, sundaysBetween, weekStart } from "../shared/week";
 
@@ -226,32 +235,34 @@ describe("custom activities", () => {
 });
 
 describe("custom activity form choices", () => {
+  const base = { label: "X", points: 50 } as const;
+
   it("maps each type onto the built-in scoring patterns", () => {
-    expect(describeCustom(fromChoices({ label: "Soda", category: "negative", points: 50, increment: "each" }))).toBe("−50 each");
-    expect(describeCustom(fromChoices({ label: "Coffee", category: "moderation", points: 50, increment: "each" }))).toBe(
-      "+50 first of the day, −50 after",
-    );
-    expect(describeCustom(fromChoices({ label: "Walk", category: "positive", points: 25, increment: "halfHour" }))).toBe(
-      "+25 per 30 min, up to 2 hrs",
-    );
-    expect(describeCustom(fromChoices({ label: "Journal", category: "positive", points: 100, increment: "daily" }))).toBe(
-      "+100, once a day",
-    );
+    const rule = (c: Partial<CustomChoices>) =>
+      describeCustom(fromChoices({ ...base, category: "positive", increment: "each", limit: "none", ...c }));
+    expect(rule({ category: "negative" })).toBe("−50 each");
+    expect(rule({ category: "moderation", points: 25 })).toBe("+25 first of the day, −25 after");
+    expect(rule({ points: 25, increment: "halfHour", limit: "twoHours" })).toBe("+25 per 30 min, up to 2 hrs");
+    expect(rule({ increment: "halfHour", limit: "oneHour" })).toBe("+50 per 30 min, up to 1 hr");
+    expect(rule({ points: 100, limit: "once" })).toBe("+100, once a day");
+    expect(rule({ category: "negative", increment: "halfHour" })).toBe("−50 per 30 min");
   });
 
-  it("never makes in-moderation once a day", () => {
-    expect(fromChoices({ label: "Coffee", category: "moderation", points: 25, increment: "daily" })).toMatchObject({
-      unit: "time",
-      dailyMax: null,
-    });
+  it("drops limits that don't fit the other choices", () => {
+    expect(limitAllowed("moderation", "each", "once")).toBe(false);
+    expect(limitAllowed("positive", "halfHour", "once")).toBe(false);
+    expect(limitAllowed("positive", "each", "twoHours")).toBe(false);
+    expect(fromChoices({ ...base, category: "moderation", increment: "each", limit: "once" }).dailyMax).toBeNull();
   });
 
-  it("round-trips choices for editing", () => {
+  it("round-trips every valid combination for editing", () => {
     for (const category of ["negative", "moderation", "positive"] as const) {
-      for (const increment of ["each", "halfHour", "daily"] as const) {
-        const c = { label: "X", category, points: 25, increment };
-        const expected = category === "moderation" && increment === "daily" ? { ...c, increment: "each" } : c;
-        expect(toChoices(fromChoices(c))).toEqual(expected);
+      for (const increment of ["each", "halfHour"] as const) {
+        for (const limit of ["none", "once", "oneHour", "twoHours"] as const) {
+          if (!limitAllowed(category, increment, limit)) continue;
+          const c = { ...base, category, increment, limit };
+          expect(toChoices(fromChoices(c))).toEqual(c);
+        }
       }
     }
   });

@@ -7,11 +7,12 @@ import {
   CATEGORY_CHOICES,
   CUSTOM_LIMITS,
   INCREMENT_CHOICES,
+  LIMIT_CHOICES,
   POINT_CHOICES,
   categoryOf,
   describeCustom,
   fromChoices,
-  incrementAllowed,
+  limitAllowed,
   toChoices,
   validateCustom,
   type CustomActivity,
@@ -369,7 +370,7 @@ function CustomActivityModal({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [choices, setChoices] = useState<CustomChoices>(() =>
-    activity ? toChoices(activity) : { label: "", category: "positive", points: 50, increment: "each" },
+    activity ? toChoices(activity) : { label: "", category: "positive", points: 50, increment: "each", limit: "none" },
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -381,8 +382,8 @@ function CustomActivityModal({
   const pick = <K extends keyof CustomChoices>(k: K, v: CustomChoices[K]) =>
     setChoices((c) => {
       const next = { ...c, [k]: v };
-      // In moderation can't be once a day; move to "each time" rather than leave an invalid pick.
-      if (!incrementAllowed(next.category, next.increment)) next.increment = "each";
+      // Drop a limit that no longer fits (e.g. 1x/day after switching to per 30 min).
+      if (!limitAllowed(next.category, next.increment, next.limit)) next.limit = "none";
       return next;
     });
   const input = fromChoices(choices);
@@ -458,21 +459,45 @@ function CustomActivityModal({
 
         <fieldset className="choice-group inline">
           <legend>Increments</legend>
-          {INCREMENT_CHOICES.map((o) => {
-            const allowed = incrementAllowed(choices.category, o.value);
+          {INCREMENT_CHOICES.map((o) => (
+            <label key={o.value} className={`choice ${choices.increment === o.value ? "on" : ""}`}>
+              <input
+                type="radio"
+                name="increment"
+                value={o.value}
+                checked={choices.increment === o.value}
+                onChange={() => pick("increment", o.value)}
+              />
+              <span className="choice-label">{o.label}</span>
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset className="choice-group inline">
+          <legend>Limit</legend>
+          {LIMIT_CHOICES.map((o) => {
+            const allowed = limitAllowed(choices.category, choices.increment, o.value);
             return (
               <label
                 key={o.value}
-                className={`choice ${choices.increment === o.value ? "on" : ""} ${allowed ? "" : "disabled"}`}
-                title={allowed ? undefined : "In moderation needs more than one a day"}
+                className={`choice ${choices.limit === o.value ? "on" : ""} ${allowed ? "" : "disabled"}`}
+                title={
+                  allowed
+                    ? undefined
+                    : o.value === "once"
+                      ? choices.increment === "halfHour"
+                        ? "1x/day goes with each time"
+                        : "In moderation needs more than one a day"
+                      : "Time limits go with per 30 min"
+                }
               >
                 <input
                   type="radio"
-                  name="increment"
+                  name="limit"
                   value={o.value}
-                  checked={choices.increment === o.value}
+                  checked={choices.limit === o.value}
                   disabled={!allowed}
-                  onChange={() => pick("increment", o.value)}
+                  onChange={() => pick("limit", o.value)}
                 />
                 <span className="choice-label">{o.label}</span>
               </label>
