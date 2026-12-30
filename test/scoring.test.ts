@@ -24,13 +24,16 @@ describe("pointsFor", () => {
     expect(pointsFor("restaurant", 5)).toBe(-250); // no daily cap
     expect(pointsFor("salad", 2)).toBe(50);
     expect(pointsFor("sex", 1)).toBe(50);
+    expect(pointsFor("hobbies", 4)).toBe(100);
+    expect(pointsFor("hobbies", 5)).toBe(100);
+    expect(pointsFor("social", 3)).toBe(-75); // no daily cap
     expect(pointsFor("reading", 4)).toBe(100);
     expect(pointsFor("reading", 6)).toBe(100);
     expect(pointsFor("meds", 1)).toBe(50);
     expect(pointsFor("sleep", 1)).toBe(50);
   });
-  it("sums a perfect day to 500", () => {
-    expect(dayPoints({ thc: 1, wine: 1, exercise: 4, reading: 4, meds: 1, sleep: 1, salad: 1, sex: 1 })).toBe(500);
+  it("sums a perfect day to 600", () => {
+    expect(dayPoints({ thc: 1, wine: 1, exercise: 4, reading: 4, hobbies: 4, meds: 1, sleep: 1, salad: 1, sex: 1 })).toBe(600);
   });
 });
 
