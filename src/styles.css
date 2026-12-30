@@ -107,9 +107,10 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .landing-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .landing-word { font-family: "Nunito", ui-rounded, system-ui, sans-serif; font-weight: 900; font-size: 1.5rem; color: var(--gold); }
 .landing-tag { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+/* Centered and close to full screen width on a phone; a centered flex item overflows both sides evenly. */
 .landing-phoenix {
-  display: block; align-self: flex-end; width: min(400px, 104vw); height: auto;
-  margin: 4px -26% 6px 0;
+  display: block; align-self: center; flex: none; width: min(400px, 100vw); height: auto;
+  margin: 12px 0 6px;
 }
 .landing-title {
   margin: 0; font-family: "Nunito", ui-rounded, system-ui, sans-serif; font-weight: 900;
