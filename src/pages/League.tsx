@@ -473,7 +473,7 @@ function CustomActivityModal({
           ))}
         </fieldset>
 
-        <fieldset className="choice-group inline">
+        <fieldset className="choice-group grid-2">
           <legend>Limit</legend>
           {LIMIT_CHOICES.map((o) => {
             const allowed = limitAllowed(choices.category, choices.increment, o.value);

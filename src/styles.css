@@ -335,6 +335,8 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
   border: 1px solid var(--line); background: var(--bg); cursor: pointer;
 }
 .choice-group.inline .choice { flex: 1 1 0; justify-content: center; padding: 10px 8px; }
+.choice-group.grid-2 { display: grid; grid-template-columns: 1fr 1fr; }
+.choice-group.grid-2 .choice { justify-content: center; padding: 10px 8px; }
 .choice input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--gold); }
 .choice.on { border-color: var(--gold); background: rgba(255, 197, 61, 0.1); }
 .choice.disabled { opacity: 0.4; cursor: not-allowed; }
