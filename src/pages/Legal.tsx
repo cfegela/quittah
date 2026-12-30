@@ -114,8 +114,8 @@ export function PrivacyPage() {
       <h2>Who can see your information</h2>
       <ul>
         <li>
-          <strong>Other members of your leagues</strong> see your name, profile photo, this week’s score, and last
-          week’s score. They do <strong>not</strong> see which activities you logged, your email address, or your
+          <strong>Other members of your leagues</strong> see your name, profile photo, and running total
+          score. They do <strong>not</strong> see which activities you logged, your email address, or your
           timezone.
         </li>
         <li>
@@ -163,7 +163,7 @@ export function PrivacyPage() {
 
       <h2>How long we keep it</h2>
       <p>
-        We keep your account and logs while your account exists, so that scores and last week’s results stay accurate.
+        We keep your account and logs while your account exists, so that running totals stay accurate.
         When you delete your account, your profile, entries, check-ins, sessions, and league memberships are removed
         from our database immediately. Leagues you created pass to another member, or are deleted if no one else is in
         them. Copies may remain in our database provider’s point-in-time backups for up to 30 days, and in Cloudflare’s

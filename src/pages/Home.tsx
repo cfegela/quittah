@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ACTIVITIES, ACTIVITY_GROUPS, WEEKLY_START_POINTS, pointsFor, type ActivityType } from "../../shared/rules";
 import { addDays, type DaySummary } from "../../shared/week";
+import { formatRange } from "../dates";
 import { api, type Me } from "../api";
 import { formatPoints } from "../App";
 import { Link, navigate } from "../router";
@@ -36,11 +37,10 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   return (
     <div className="stack">
       <section className="card score-card">
-        <div className="score-label">This week</div>
-        <div className={`score-big ${me.week.total < 0 ? "neg" : ""}`}>{me.week.total.toLocaleString()}</div>
+        <div className="score-label">Total</div>
+        <div className={`score-big ${me.total < 0 ? "neg" : ""}`}>{me.total.toLocaleString()}</div>
         <div className="score-sub">
-          Started at {WEEKLY_START_POINTS} · {formatRange(me.week.start, me.week.end)}
-          {me.lastWeek !== null && <> · Last week: <strong>{me.lastWeek.toLocaleString()}</strong></>}
+          +{WEEKLY_START_POINTS} every Monday · {formatRange(me.week.start, me.week.end)}
         </div>
         <WeekStrip days={me.week.days} today={me.today} />
       </section>
@@ -169,12 +169,6 @@ function dayTitle(d: DaySummary): string {
   }
 }
 
-function formatRange(start: string, end: string): string {
-  const fmt = (s: string) =>
-    new Date(`${s}T12:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
-  return `${fmt(start)} – ${fmt(end)}`;
-}
-
 function Leagues({ me }: { me: Me }) {
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -206,7 +200,10 @@ function Leagues({ me }: { me: Me }) {
               <Link href={`/leagues/${l.id}`} className="league-row">
                 <span className="league-name">🏆 {l.name}</span>
                 <span className="league-meta">
-                  <span className="league-score">{l.score.toLocaleString()}</span>
+                  <span className="league-score">
+                    {l.score.toLocaleString()}
+                    {l.seasonEnded && <span className="muted small"> final</span>}
+                  </span>
                   <span className="muted">{l.memberCount} {l.memberCount === 1 ? "player" : "players"} →</span>
                 </span>
               </Link>

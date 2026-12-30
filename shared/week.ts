@@ -114,3 +114,34 @@ export function summarizeWeek(
   }
   return { start, end: addDays(start, 6), days, total };
 }
+
+/** Inclusive local dates that bound a score, e.g. a league season. */
+export interface DateWindow {
+  from: string;
+  to: string;
+}
+
+/**
+ * Running total since the player started: every week adds its own 500 starting points plus that
+ * week's activity points, so a week that ends at 800 carries into the next Monday as 1,300.
+ * With a `window` (a league season), only days inside it count, and the 500 is added for each week
+ * of the window the player played in, including a partial first or last week.
+ * `countedFor(weekStart)` gives the activities that count for that week, when scoring for a league.
+ */
+export function runningTotal(
+  data: PlayerData,
+  now: LocalNow,
+  countedFor?: (weekStart: string) => ReadonlySet<ActivityType> | undefined,
+  window?: DateWindow,
+): number {
+  const from = window && window.from > data.startDate ? window.from : data.startDate;
+  const last = window && window.to < now.date ? window.to : now.date;
+  if (from > last) return 0;
+  let total = 0;
+  for (let w = weekStart(from); w <= last; w = addDays(w, 7)) {
+    const { days } = summarizeWeek(w, data, now, countedFor?.(w));
+    total += WEEKLY_START_POINTS;
+    for (const d of days) if (d.date >= from && d.date <= last) total += d.points;
+  }
+  return total;
+}

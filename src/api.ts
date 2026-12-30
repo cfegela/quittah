@@ -16,15 +16,24 @@ export interface Me {
   today: string;
   yesterdayOpen: boolean;
   yesterday: DaySummary;
+  /** Running total since the player started, with 500 added every Monday. */
+  total: number;
   week: WeekSummary;
-  lastWeek: number | null;
-  leagues: { id: string; name: string; memberCount: number; score: number }[];
+  leagues: { id: string; name: string; memberCount: number; score: number; seasonEnded: boolean }[];
 }
 
 export type LeagueRole = "commissioner" | "co" | "member";
 
 export interface LeagueView {
-  league: { id: string; name: string; inviteCode: string; myRole: LeagueRole; canManage: boolean };
+  league: {
+    id: string;
+    name: string;
+    inviteCode: string;
+    myRole: LeagueRole;
+    canManage: boolean;
+    /** Current or most recent season as inclusive local dates; null if the league never had one. */
+    season: { start: string; end: string; ended: boolean } | null;
+  };
   activities: { type: ActivityType; counted: boolean }[];
   standings: {
     userId: string;
@@ -32,7 +41,6 @@ export interface LeagueView {
     picture: string | null;
     role: LeagueRole;
     score: number;
-    lastWeek: number | null;
   }[];
 }
 
@@ -74,6 +82,8 @@ export const api = {
   league: (id: string) => request<LeagueView>("GET", `/leagues/${encodeURIComponent(id)}`),
   setLeagueActivities: (id: string, counted: ActivityType[]) =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/activities`, { counted }),
+  setSeason: (id: string, end: string) =>
+    request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/season`, { end }),
   setMemberRole: (id: string, memberId: string, role: "co" | "member") =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}`, { role }),
   leaveLeague: (id: string) => request<{ ok: true }>("POST", `/leagues/${encodeURIComponent(id)}/leave`),

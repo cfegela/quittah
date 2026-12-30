@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ACTIVITIES, ACTIVITY_GROUPS, type ActivityType } from "../../shared/rules";
 import { api, ApiError, type LeagueRole, type LeagueView, type Me } from "../api";
 import { Avatar } from "../App";
+import { formatDay, formatRange } from "../dates";
+import { FitName } from "../FitName";
 import { Link, navigate } from "../router";
 
 const POLL_MS = 5 * 60 * 1000; // Safety net in case the live connection misses an update.
@@ -64,6 +66,8 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
   }
 
   const ranks = rankStandings(view.standings.map((s) => s.score));
+  const season = view.league.season;
+  const winners = season?.ended && view.standings.length > 0 ? view.standings.filter((_, i) => ranks[i] === 1) : [];
 
   return (
     <div className="stack">
@@ -75,33 +79,48 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
             <span className="dot" /> {live ? "Live" : "Offline"}
           </span>
         </div>
-        <p className="muted small">This week's scores. Totals only: nobody sees what you logged.</p>
+        <p className="muted small">
+          {!season
+            ? "All-time running totals."
+            : season.ended
+              ? `Season over: ${formatRange(season.start, season.end)}. Final results.`
+              : `Season: ${formatRange(season.start, season.end)}. Only points from this season count.`}{" "}
+          Nobody sees what you logged.
+        </p>
+        {winners.length > 0 && (
+          <div className="season-winner">
+            <span className="season-winner-label">🏆 {winners.length === 1 ? "Season champion" : "Season champions"}</span>
+            {winners.map((w) => (
+              <span key={w.userId} className="player-name"><FitName name={w.name} /></span>
+            ))}
+          </div>
+        )}
 
         <ol className="leaderboard">
           <li className="lb-head" aria-hidden="true">
             <span />
             <span>Player</span>
-            <span className="num">This week</span>
-            <span className="num">Last week</span>
+            <span className="num">Total</span>
           </li>
           {view.standings.map((s, i) => (
             <li key={s.userId} className={`lb-row ${s.userId === me.user.id ? "me" : ""} rank-${ranks[i]}`}>
               <span className="rank">{medal(ranks[i])}</span>
-              <span className="player">
-                <Avatar name={s.name} picture={s.picture} size={32} />
-                <span className="player-name">{s.name}{s.userId === me.user.id && <em> (you)</em>}</span>
-                <RoleBadge role={s.role} compact />
+              <span className="lb-avatar"><Avatar name={s.name} picture={s.picture} size={32} /></span>
+              <span className="player-name"><FitName name={s.name} /></span>
+              <span className="player-meta">
+                <RoleBadge role={s.role} />
               </span>
               <span className={`num score ${s.score < 0 ? "neg" : ""}`}>{s.score.toLocaleString()}</span>
-              <span className="num muted">{s.lastWeek === null ? "—" : s.lastWeek.toLocaleString()}</span>
             </li>
           ))}
         </ol>
       </section>
 
+      {view.league.myRole === "commissioner" && <SeasonCard view={view} today={me.today} onChanged={load} />}
+
       {view.league.canManage && <ScoringCard view={view} onChanged={load} />}
 
-      <MembersCard view={view} meId={me.user.id} onChanged={load} />
+      <MembersCard view={view} onChanged={load} />
 
       <section className="card">
         <h2>Invite players</h2>
@@ -117,20 +136,68 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
   );
 }
 
-function RoleBadge({ role, compact = false }: { role: LeagueRole; compact?: boolean }) {
+function RoleBadge({ role }: { role: LeagueRole }) {
   if (role === "member") return null;
   const title = role === "commissioner" ? "Commissioner" : "Co-commissioner";
-  if (compact) {
-    return (
-      <span className="role-icon" title={title} aria-label={title} role="img">
-        {role === "commissioner" ? "👑" : "⭐"}
-      </span>
-    );
-  }
   return (
     <span className={`role-badge ${role}`} title={title}>
       {role === "commissioner" ? "Commish" : "Co-commish"}
     </span>
+  );
+}
+
+/** The commissioner sets when the season ends, or starts a new one once the last has ended. */
+function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: string; onChanged: () => Promise<void> }) {
+  const season = view.league.season;
+  const running = season !== null && !season.ended;
+  const [end, setEnd] = useState(running ? season.end : "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEnd(running ? season.end : "");
+  }, [running, season?.end]);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!end) return;
+    if (!running && !confirm(`Start a new season today, ending ${formatDay(end)}? Everyone's league score starts fresh.`)) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.setSeason(view.league.id, end);
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Season</h2>
+      <p className="muted small">
+        {running
+          ? `Running ${formatRange(season.start, season.end)}. It ends at midnight in each player's timezone, then the standings freeze.`
+          : season
+            ? "The last season is over and its final standings are showing. Start the next one when you're ready."
+            : "Start a season to count only points earned from today until the end date. Until then, the leaderboard shows all-time totals."}
+      </p>
+      <form className="season-form" onSubmit={save}>
+        <label className="season-field">
+          <span className="small muted">{running ? "Season ends" : "End date"}</span>
+          <input type="date" value={end} min={today} required onChange={(e) => setEnd(e.target.value)} />
+        </label>
+        <button
+          className="btn"
+          disabled={saving || !end || (running && end === season.end)}
+        >
+          {saving ? "Saving…" : running ? "Change end date" : season ? "Start next season" : "Start season"}
+        </button>
+      </form>
+      {error && <p className="error">{error}</p>}
+    </section>
   );
 }
 
@@ -170,7 +237,7 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
     <section className="card">
       <h2>Scoring</h2>
       <p className="muted small">
-        Choose which activities count in this league. Changes apply to this week's scores right away.
+        Choose which activities count in this league. Changes apply from this week on; past weeks keep the rules they had.
       </p>
       {ACTIVITY_GROUPS.map((g) => (
         <div key={g.group} className={`activity-group ${g.group}`}>
@@ -207,7 +274,7 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
 }
 
 /** League members and their roles. Only the commissioner can promote or demote co-commissioners. */
-function MembersCard({ view, meId, onChanged }: { view: LeagueView; meId: string; onChanged: () => Promise<void> }) {
+function MembersCard({ view, onChanged }: { view: LeagueView; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const members = [...view.standings].sort(
@@ -236,9 +303,11 @@ function MembersCard({ view, meId, onChanged }: { view: LeagueView; meId: string
       <ul className="member-list">
         {members.map((m) => (
           <li key={m.userId} className="member-row">
-            <Avatar name={m.name} picture={m.picture} size={30} />
-            <span className="player-name">{m.name}{m.userId === meId && <em> (you)</em>}</span>
-            <RoleBadge role={m.role} />
+            <span className="member-avatar"><Avatar name={m.name} picture={m.picture} size={30} /></span>
+            <span className="player-name"><FitName name={m.name} /></span>
+            <span className="player-meta">
+              <RoleBadge role={m.role} />
+            </span>
             {view.league.myRole === "commissioner" && m.role !== "commissioner" && (
               <button
                 className="btn btn-ghost btn-small"

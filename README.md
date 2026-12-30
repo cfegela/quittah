@@ -1,12 +1,12 @@
 # Quittah
 
-A gamified harm reduction app. Players start each week with 500 points, log their day, and compete on real-time league leaderboards.
+A gamified harm reduction app. Players get 500 points every Monday on top of their running total, log their day, and compete on real-time league leaderboards.
 
 ## Rules
 
 | Activity | Points | Daily limit |
 |---|---|---|
-| Weekly starting balance | +500 | resets Monday 00:00 (player's timezone) |
+| Weekly bonus | +500 | added every Monday 00:00 (player's timezone) |
 | Alcoholic drink | −50 each | none |
 | Restaurant meal | −50 each | none |
 | Social & network media, per 30 min | −25 each | none |
@@ -25,8 +25,9 @@ A gamified harm reduction app. Players start each week with 500 points, log thei
 - Weeks run Monday 00:00:00 to Sunday 23:59:59 in each player's own timezone.
 - Players can log today or yesterday: each day stays editable until midnight at the end of the next day, then locks. There is no penalty for a day left blank; reminder emails nudge players instead.
 - Scores can go negative. Everything is on the honor system.
-- A player has one weekly score that counts in every league they're in. Someone joining mid-week starts with the full 500, and days before they joined are never penalized.
-- Leaderboards show totals only (this week and last week), never individual activities.
+- Scores are a running total that never resets: a player who ends Sunday at 800 starts Monday at 1,300. Someone joining mid-week gets the full 500 for that week, and days before they joined are never penalized.
+- A player's total counts in every league they're in, scored with that league's activities. Each week uses the rules in effect when it ended, so changing a league's scoring only affects the current week and later.
+- Leaderboards show running totals only, never individual activities.
 
 The rules live in `shared/rules.ts` and `shared/week.ts`. The worker and the UI both use them, and `test/scoring.test.ts` covers them.
 
@@ -74,8 +75,15 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 ## League rules and commissioners
 
 - The player who creates a league is its **commissioner**. They can promote members to **co-commissioner**. Co-commissioners can change scoring, but only the commissioner can add or remove co-commissioners. If the commissioner leaves or deletes their account, a co-commissioner takes over, or else the longest-standing member.
-- Commissioners choose which activities count in their league on the league page. Leaderboards score each player under that league's rules. The Home page's "This week" score always counts every activity, and the league list shows your score in each league.
-- Rule changes are stored in `league_rule_changes` (what's turned **off**, so new activities count by default). This week always uses the current rules. Last week's result uses the rules in effect when that week ended in the player's timezone (`shared/leagueRules.ts`).
+- Commissioners choose which activities count in their league on the league page. Leaderboards score each player under that league's rules. The Home page's total always counts every activity, and the league list shows your score in each league.
+- Rule changes are stored in `league_rule_changes` (what's turned **off**, so new activities count by default). The current week always uses the current rules. Each past week uses the rules in effect when that week ended in the player's timezone (`shared/leagueRules.ts`).
+
+## Seasons
+
+- The commissioner can start a season from the league page by picking an end date. The season starts that day (the commissioner's local date) and runs through the end date, ending at midnight in each player's own timezone.
+- During a season the leaderboard counts only season points: 500 for each week of the season a player took part in (a full 500 even for a partial first or last week), plus their activity points from season days. Outside a season, the leaderboard shows all-time running totals.
+- While a season runs, the commissioner can move its end date (not to before today). Once it ends, the standings freeze and the league page shows the champion. The final day can still be logged until it locks the next night, like any other day. Nothing happens until the commissioner starts the next season, which starts everyone fresh. Past seasons aren't kept.
+- A season is stored as `leagues.season_start` and `leagues.season_end` (inclusive local dates). Past weeks of a season use the rules in effect when the week or the season ended, whichever came first.
 
 ## Reminder emails
 

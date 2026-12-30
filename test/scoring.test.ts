@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dayPoints, pointsFor } from "../shared/rules";
-import { addDays, canLog, isLocked, localNow, summarizeWeek, weekStart } from "../shared/week";
+import { dayPoints, pointsFor, type ActivityType } from "../shared/rules";
+import { addDays, canLog, isLocked, localNow, runningTotal, summarizeWeek, weekStart } from "../shared/week";
 
 describe("pointsFor", () => {
   it("deducts 50 per drink", () => {
@@ -104,5 +104,68 @@ describe("summarizeWeek", () => {
     const entries = Array.from({ length: 12 }, () => ({ date: "2026-12-28", type: "drink" as const }));
     const w = summarizeWeek(start, { startDate: "2026-12-01", entries, checkins: new Set(["2026-12-28"]) }, now);
     expect(w.total).toBe(-100);
+  });
+});
+
+describe("runningTotal", () => {
+  it("adds 500 every Monday on top of the previous week's total", () => {
+    // Week of Dec 21: +300 from exercise and reading, ending at 800. Week of Dec 28: one salad.
+    const entries = [
+      ...Array.from({ length: 4 }, () => ({ date: "2026-12-21", type: "exercise" as const })),
+      ...Array.from({ length: 4 }, () => ({ date: "2026-12-22", type: "reading" as const })),
+      { date: "2026-12-23", type: "salad" as const },
+      { date: "2026-12-23", type: "sleep" as const },
+      { date: "2026-12-28", type: "salad" as const },
+    ];
+    const data = { startDate: "2026-12-21", entries, checkins: new Set(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-28"]) };
+    expect(runningTotal(data, { date: "2026-12-27", hour: 23 })).toBe(800);
+    expect(runningTotal(data, { date: "2026-12-28", hour: 0 })).toBe(800 + 500 + 50);
+  });
+
+  it("gives a player who joins mid-week the full 500", () => {
+    const data = { startDate: "2026-12-30", entries: [], checkins: new Set<string>() };
+    expect(runningTotal(data, { date: "2026-12-30", hour: 9 })).toBe(500);
+  });
+
+  it("scores each week with that week's rules", () => {
+    const entries = [
+      { date: "2026-12-21", type: "salad" as const },
+      { date: "2026-12-28", type: "salad" as const },
+    ];
+    const data = { startDate: "2026-12-21", entries, checkins: new Set(["2026-12-21", "2026-12-28"]) };
+    const noSalad = new Set<ActivityType>(["drink"]);
+    // Salads stopped counting this week only.
+    const total = runningTotal(data, { date: "2026-12-29", hour: 9 }, (w) => (w === "2026-12-28" ? noSalad : undefined));
+    expect(total).toBe(550 + 500);
+  });
+});
+
+describe("runningTotal with a season", () => {
+  const entries = [
+    { date: "2026-12-22", type: "salad" as const }, // before the season
+    { date: "2026-12-30", type: "salad" as const }, // in the season
+    { date: "2027-01-05", type: "salad" as const }, // in the season, its second week
+    { date: "2027-01-12", type: "salad" as const }, // after the season
+  ];
+  const data = { startDate: "2026-12-01", entries, checkins: new Set(entries.map((e) => e.date)) };
+  const season = { from: "2026-12-30", to: "2027-01-06" };
+
+  it("counts only season days, with 500 for each week of the season", () => {
+    expect(runningTotal(data, { date: "2026-12-31", hour: 9 }, undefined, season)).toBe(500 + 50);
+    expect(runningTotal(data, { date: "2027-01-06", hour: 9 }, undefined, season)).toBe(500 + 50 + 500 + 50);
+  });
+
+  it("freezes once the season is over", () => {
+    expect(runningTotal(data, { date: "2027-01-20", hour: 9 }, undefined, season)).toBe(1100);
+  });
+
+  it("starts a player who joins mid-season with that week's 500", () => {
+    const late = { ...data, startDate: "2027-01-05" };
+    expect(runningTotal(late, { date: "2027-01-06", hour: 9 }, undefined, season)).toBe(500 + 50);
+  });
+
+  it("gives 0 to a player who joined after the season ended", () => {
+    const after = { ...data, startDate: "2027-01-10" };
+    expect(runningTotal(after, { date: "2027-01-12", hour: 9 }, undefined, season)).toBe(0);
   });
 });

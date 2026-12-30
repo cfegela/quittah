@@ -94,7 +94,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
       <section className="card">
         <h2>How scoring works</h2>
         <ul className="rules">
-          <li>Every week starts Monday at 12:00am with <strong>{WEEKLY_START_POINTS}</strong> points and ends Sunday at midnight.</li>
+          <li>Your score is a running total. Every Monday at 12:00am you get <strong>{WEEKLY_START_POINTS}</strong> more points.</li>
           {ACTIVITIES.map((a) => (
             <li key={a.type}>{a.emoji} <strong>{a.label}:</strong> {a.rule}</li>
           ))}

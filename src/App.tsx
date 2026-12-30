@@ -90,7 +90,7 @@ function Landing({ redirect }: { redirect: string }) {
     <div className="landing">
       <img className="landing-logo" src="/logo-1024.jpg" alt="Quittah — Level up your life" width={600} height={600} />
       <p className="landing-pitch">
-        A harm reduction game you play with friends. Everyone starts the week with 500 points. Make good choices, keep
+        A harm reduction game you play with friends. Everyone gets 500 points every Monday. Make good choices, keep
         your points, and climb your league's leaderboard.
       </p>
       <a className="btn btn-google" href={signInUrl(redirect)}>
