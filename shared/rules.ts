@@ -20,9 +20,9 @@ export type ActivityType =
 export type ActivityGroup = "negative" | "moderation" | "positive";
 
 export const ACTIVITY_GROUPS: { group: ActivityGroup; label: string }[] = [
-  { group: "negative", label: "Costs points" },
+  { group: "negative", label: "Cut Back" },
   { group: "moderation", label: "In Moderation" },
-  { group: "positive", label: "Earns points" },
+  { group: "positive", label: "Do More" },
 ];
 
 export interface ActivityDef {

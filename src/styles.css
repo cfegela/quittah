@@ -160,7 +160,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
   display: flex; align-items: center; gap: 8px;
 }
 .group-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.activity-group.negative .group-label { color: var(--ember); }
+.activity-group.negative .group-label { color: #ff6b6b; }
 .activity-group.moderation .group-label { color: var(--gold); }
 .activity-group.positive .group-label { color: var(--good); }
 .activities { list-style: none; margin: 0; padding: 0; }
@@ -181,7 +181,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .round:active:not(:disabled) { transform: scale(0.92); }
 .round:disabled { opacity: 0.35; cursor: not-allowed; }
 .round.add.earns { background: linear-gradient(180deg, #9af0a0, #3fb950); color: #062b0c; border-color: transparent; }
-.round.add.costs { background: linear-gradient(180deg, #ffb27a, var(--ember)); color: #2a0d00; border-color: transparent; }
+.round.add.costs { background: linear-gradient(180deg, #ff9a9a, #e5484d); color: #2b0606; border-color: transparent; }
 /* In-moderation activities flip from earning to costing, so their button stays one neutral gold. */
 .activity-group.moderation .round.add { background: linear-gradient(180deg, #ffe08a, var(--gold-2)); color: #2a1300; border-color: transparent; }
 
