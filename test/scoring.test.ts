@@ -18,9 +18,13 @@ describe("pointsFor", () => {
     expect(pointsFor("restaurant", 3)).toBe(-150);
     expect(pointsFor("salad", 2)).toBe(25);
     expect(pointsFor("sex", 1)).toBe(50);
+    expect(pointsFor("reading", 2)).toBe(50);
+    expect(pointsFor("reading", 3)).toBe(50);
+    expect(pointsFor("meds", 1)).toBe(50);
+    expect(pointsFor("sleep", 1)).toBe(50);
   });
-  it("sums a perfect day to 225", () => {
-    expect(dayPoints({ thc: 1, exercise: 4, salad: 1, sex: 1 })).toBe(225);
+  it("sums a perfect day to 375", () => {
+    expect(dayPoints({ thc: 1, exercise: 4, reading: 2, meds: 1, sleep: 1, salad: 1, sex: 1 })).toBe(375);
   });
 });
 

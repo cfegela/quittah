@@ -213,7 +213,7 @@ api.post("/entries", async (c) => {
     .bind(id, userId, date, body.type, Date.now(), max)
     .run();
   if (insert.meta.changes === 0) {
-    return c.json({ error: `Daily limit reached for ${ACTIVITY_BY_TYPE[body.type].label.toLowerCase()}.` }, 409);
+    return c.json({ error: "You've hit today's limit for that one." }, 409);
   }
   await c.env.DB.prepare("INSERT OR IGNORE INTO checkins (user_id, date) VALUES (?, ?)").bind(userId, date).run();
   notifyLeaguesOf(c, userId);

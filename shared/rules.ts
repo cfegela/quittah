@@ -5,7 +5,16 @@ export const MISSED_DAY_PENALTY = 100;
 /** Local hour on the following day at which a day locks. */
 export const LOG_DEADLINE_HOUR = 12;
 
-export type ActivityType = "drink" | "thc" | "exercise" | "restaurant" | "salad" | "sex";
+export type ActivityType =
+  | "drink"
+  | "thc"
+  | "exercise"
+  | "reading"
+  | "meds"
+  | "sleep"
+  | "restaurant"
+  | "salad"
+  | "sex";
 
 export interface ActivityDef {
   type: ActivityType;
@@ -22,8 +31,11 @@ export const ACTIVITIES: ActivityDef[] = [
   { type: "drink", label: "Alcoholic drink", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each" },
   { type: "thc", label: "THC", unit: "use", emoji: "🌿", dailyMax: null, rule: "+50 first of the day, −50 after" },
   { type: "exercise", label: "Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
+  { type: "reading", label: "Read a book", unit: "30 min", emoji: "📚", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr" },
+  { type: "meds", label: "Take medications", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day" },
+  { type: "sleep", label: "Sleep 8 hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day" },
   { type: "restaurant", label: "Restaurant meal", unit: "meal", emoji: "🍔", dailyMax: 3, rule: "−50 each, max 3" },
-  { type: "salad", label: "Salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+25, once a day" },
+  { type: "salad", label: "Eat a salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+25, once a day" },
   { type: "sex", label: "Sexual activity", unit: "time", emoji: "💕", dailyMax: 1, rule: "+50, once a day" },
 ];
 
@@ -47,6 +59,12 @@ export function pointsFor(type: ActivityType, count: number): number {
       return 50 - 50 * (count - 1);
     case "exercise":
       return 25 * Math.min(count, 4);
+    case "reading":
+      return 25 * Math.min(count, 2);
+    case "meds":
+      return 50 * Math.min(count, 1);
+    case "sleep":
+      return 50 * Math.min(count, 1);
     case "restaurant":
       return -50 * Math.min(count, 3);
     case "salad":
