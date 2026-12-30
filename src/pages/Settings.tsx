@@ -50,6 +50,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
     <div className="stack">
       <Link href="/" className="back">← Home</Link>
       <ProfileCard me={me} setMe={setMe} />
+      <button className="btn btn-ghost" onClick={signOut}>Sign out</button>
 
       <section className="card">
         <h2>Timezone</h2>
@@ -103,8 +104,6 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
           <li className="rule-item extra"><ExtraIcon name="honor" /> It's all on the honor system.</li>
         </ul>
       </section>
-
-      <button className="btn btn-ghost" onClick={signOut}>Sign out</button>
 
       <section className="card danger-zone">
         <h2>Delete my account</h2>
