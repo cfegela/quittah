@@ -9,7 +9,7 @@ A gamified harm reduction app. Players start each week with 500 points, log thei
 | Weekly starting balance | +500 | resets Monday 00:00 (player's timezone) |
 | Alcoholic drink | −50 each | none |
 | Restaurant meal | −50 each | none |
-| Social media & news, per 30 min | −25 each | none |
+| Social & network media, per 30 min | −25 each | none |
 | Red wine, first glass of the day | +50 | — |
 | Red wine, each glass after | −50 each | none |
 | THC, first use of the day | +50 | — |
