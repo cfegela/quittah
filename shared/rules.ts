@@ -38,7 +38,7 @@ export interface ActivityDef {
 
 const ACTIVITY_LIST: ActivityDef[] = [
   { type: "drink", group: "negative", label: "Alcoholic drink", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each" },
-  { type: "social", group: "negative", label: "News and social media", unit: "30 min", emoji: "📱", dailyMax: null, rule: "−25 per 30 min" },
+  { type: "social", group: "negative", label: "Social media & news", unit: "30 min", emoji: "📱", dailyMax: null, rule: "−25 per 30 min" },
   { type: "hobbies", group: "positive", label: "Hobbies", unit: "30 min", emoji: "🎨", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
   { type: "restaurant", group: "negative", label: "Restaurant meal", unit: "meal", emoji: "🍔", dailyMax: null, rule: "−50 each" },
   // In moderation: the first of the day earns points, every one after costs them.
