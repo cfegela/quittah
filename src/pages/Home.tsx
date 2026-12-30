@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { categoryOf, customPoints, describeCustom } from "../../shared/custom";
 import { ActivityIcon } from "../ActivityIcon";
 import { Flag } from "../Flag";
-import { ACTIVITIES, ACTIVITY_GROUPS, WEEKLY_START_POINTS, pointsFor } from "../../shared/rules";
+import { ACTIVITIES, ACTIVITY_GROUPS, pointsFor } from "../../shared/rules";
 import { addDays, type DaySummary } from "../../shared/week";
 import { api, type Me } from "../api";
 import { formatPoints } from "../App";
@@ -45,7 +45,6 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           <div className="score-text">
             <div className="score-label">Total</div>
             <div className={`score-big ${me.total < 0 ? "neg" : ""}`}>{me.total.toLocaleString()}</div>
-            <div className="score-sub">+{WEEKLY_START_POINTS} every Monday</div>
             <div className="score-days">
               {loggedDays} of 7 days logged
             </div>

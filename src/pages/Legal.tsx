@@ -34,21 +34,19 @@ function LegalLayout({ title, children }: { title: string; children: ReactNode }
 export function LegalFooter({ links = true }: { links?: boolean }) {
   return (
     <footer className="legal-footer">
-      {links && (
-      <nav className="legal-links">
-        <Link href="/privacy">Privacy</Link>
-        <span aria-hidden="true">·</span>
-        <Link href="/terms">Terms</Link>
-        <span aria-hidden="true">·</span>
-        <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
-      </nav>
-      )}
       <p className="copyright">
         &copy; 2026{" "}
         <a href={OPERATOR_URL} target="_blank" rel="noopener">
           {OPERATOR}
         </a>
       </p>
+      {links && (
+        <nav className="legal-links" aria-label="Legal">
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
+        </nav>
+      )}
     </footer>
   );
 }
