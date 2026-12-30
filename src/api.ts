@@ -19,6 +19,8 @@ export interface Me {
   /** Running total since the player started, with 500 added every Monday. */
   total: number;
   week: WeekSummary;
+  /** Built-in activities at least one of your leagues counts (all of them if you're in no league). */
+  activities: ActivityType[];
   leagues: {
     id: string;
     name: string;

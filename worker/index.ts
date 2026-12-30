@@ -213,6 +213,12 @@ async function meState(env: Env, userId: string) {
   ]);
   const rules = groupRules(rulesRes.results as unknown as RuleRow[]);
   const custom = groupCustom(customRes.results as unknown as CustomRow[]);
+  const myLeagues = leaguesRes.results as (LeagueSeasonRow & { id: string; name: string; member_count: number })[];
+  // Built-in activities to offer on Home: those at least one of your leagues counts right now.
+  // With no leagues yet, every activity is offered so Home is never empty.
+  const inPlay = new Set<ActivityType>();
+  for (const l of myLeagues) for (const t of countedAt(rules.get(l.id) ?? [], at.getTime())) inPlay.add(t);
+  const activities = myLeagues.length === 0 ? ACTIVITIES.map((a) => a.type) : ACTIVITIES.map((a) => a.type).filter((t) => inPlay.has(t));
   const user = (userRes.results as unknown as UserRow[])[0];
   const entries = entriesRes.results as unknown as EntryRow[];
   const checkins = checkinsRes.results as unknown as CheckinRow[];
@@ -233,7 +239,8 @@ async function meState(env: Env, userId: string) {
     yesterday: [...score.week.days, ...score.lastWeekSummary.days].find((d) => d.date === yesterday)!,
     total: score.total,
     week: score.week,
-    leagues: (leaguesRes.results as (LeagueSeasonRow & { id: string; name: string; member_count: number })[]).map(
+    activities,
+    leagues: myLeagues.map(
       (l) => {
         const season = seasonOf(l);
         const c = custom.get(l.id);

@@ -24,6 +24,9 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   const day: DaySummary = date === yesterday ? me.yesterday : me.week.days.find((d) => d.date === date)!;
   const yesterdayPending = me.yesterdayOpen && !me.yesterday.checkedIn;
   const loggedDays = me.week.days.filter((d) => d.checkedIn).length;
+  // Only activities one of your leagues counts, plus any already logged on this day so they can be undone.
+  const inPlay = new Set(me.activities);
+  const shown = ACTIVITIES.filter((a) => inPlay.has(a.type) || (day.counts[a.type] ?? 0) > 0);
 
   async function run(fn: () => Promise<Me>) {
     setBusy(true);
@@ -81,11 +84,11 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           </div>
         </div>
 
-        {ACTIVITY_GROUPS.map((g) => (
+        {ACTIVITY_GROUPS.filter((g) => shown.some((a) => a.group === g.group)).map((g) => (
           <section key={g.group} className={`activity-group ${g.group}`} aria-label={g.label}>
             <h3 className="group-label">{g.label}</h3>
             <ul className="activities">
-              {ACTIVITIES.filter((a) => a.group === g.group).map((a) => {
+              {shown.filter((a) => a.group === g.group).map((a) => {
                 const count = day.counts[a.type] ?? 0;
                 return (
                   <ActivityRow
