@@ -1,5 +1,4 @@
 import {
-  LOG_DEADLINE_HOUR,
   WEEKLY_START_POINTS,
   dayPoints,
   type ActivityType,
@@ -47,15 +46,12 @@ export function weekStart(date: string): string {
   return addDays(date, -((dow + 6) % 7));
 }
 
-/** A day's log is locked once its deadline (noon the next day) has passed. */
-export function isLocked(date: string, now: LocalNow): boolean {
-  const next = addDays(date, 1);
-  if (now.date > next) return true;
-  if (now.date === next) return now.hour >= LOG_DEADLINE_HOUR;
-  return false;
+/** A day stays open through the end of the following day (e.g. Tuesday locks at midnight ending Wednesday). */
+export function isLocked(date: string, now: Pick<LocalNow, "date">): boolean {
+  return now.date > addDays(date, 1);
 }
 
-/** A player may log for today, or for yesterday until noon. Never for the future. */
+/** A player may log for today or yesterday. Never for the future. */
 export function canLog(date: string, now: LocalNow): boolean {
   return date <= now.date && !isLocked(date, now);
 }

@@ -21,7 +21,7 @@ A gamified harm reduction app. Players start each week with 500 points, log thei
 | Sexual activity | +50 | 1 |
 
 - Weeks run Monday 00:00:00 to Sunday 23:59:59 in each player's own timezone.
-- Each day stays editable until noon the next day, then locks. There is no penalty for a day left blank; reminder emails nudge players instead.
+- Players can log today or yesterday: each day stays editable until midnight at the end of the next day, then locks. There is no penalty for a day left blank; reminder emails nudge players instead.
 - Scores can go negative. Everything is on the honor system.
 - A player has one weekly score that counts in every league they're in. Someone joining mid-week starts with the full 500, and days before they joined are never penalized.
 - Leaderboards show totals only (this week and last week), never individual activities.
@@ -74,7 +74,7 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 A cron trigger runs every 15 minutes (`worker/reminders.ts`). In each player's own timezone it sends:
 
 - **8:30pm:** "Log your day", if today isn't logged yet.
-- **9:00am:** "Yesterday isn't logged yet", if yesterday still needs logging before the noon cutoff.
+- **9:00am:** "Yesterday isn't logged yet", if yesterday still isn't logged (it locks at midnight that night).
 
 Only players with reminders on (the default) who have logged in the last 14 days, or signed up in that time, get them. `reminder_log` makes each reminder go out at most once. Mail is sent from `reminders@quittah.com` through Cloudflare Email Service (the `EMAIL` binding; quittah.com is onboarded as a sending domain). Every email carries RFC 8058 one-click `List-Unsubscribe` headers and a link to `/email/unsubscribe`. Players can also toggle reminders in Settings.
 

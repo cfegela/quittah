@@ -49,10 +49,11 @@ describe("dates", () => {
     expect(localNow(t, "America/New_York")).toEqual({ date: "2026-12-28", hour: 22 });
     expect(localNow(t, "Asia/Tokyo")).toEqual({ date: "2026-12-29", hour: 12 });
   });
-  it("locks a day at noon the next day", () => {
-    expect(isLocked("2026-12-28", { date: "2026-12-29", hour: 11 })).toBe(false);
-    expect(isLocked("2026-12-28", { date: "2026-12-29", hour: 12 })).toBe(true);
-    expect(isLocked("2026-12-28", { date: "2026-12-28", hour: 23 })).toBe(false);
+  it("locks a day at midnight at the end of the next day", () => {
+    // Monday's log stays open all of Tuesday and locks when Wednesday begins.
+    expect(isLocked("2026-12-28", { date: "2026-12-28" })).toBe(false);
+    expect(isLocked("2026-12-28", { date: "2026-12-29" })).toBe(false);
+    expect(isLocked("2026-12-28", { date: "2026-12-30" })).toBe(true);
     expect(canLog("2026-12-30", { date: "2026-12-29", hour: 9 })).toBe(false); // future
   });
 });
@@ -70,7 +71,7 @@ describe("summarizeWeek", () => {
   });
 
   it("scores a blank day as 0 once it locks, with no penalty", () => {
-    const now = { date: "2026-12-30", hour: 13 };
+    const now = { date: "2026-12-31", hour: 13 }; // Thursday
     const w = summarizeWeek(
       start,
       {
@@ -80,15 +81,15 @@ describe("summarizeWeek", () => {
       },
       now,
     );
-    // Mon done (+25), Tue locked with nothing logged (0), Wed open.
+    // Mon done (+25), Tue locked with nothing logged (0), Wed (yesterday) still open.
     expect(w.days[0].status).toBe("done");
     expect(w.days[1].status).toBe("unlogged");
     expect(w.days[2].status).toBe("open");
     expect(w.total).toBe(500 + 25);
   });
 
-  it("keeps yesterday open before noon", () => {
-    const now = { date: "2026-12-30", hour: 11 };
+  it("keeps yesterday open all day", () => {
+    const now = { date: "2026-12-30", hour: 23 };
     const w = summarizeWeek(start, { startDate: "2026-12-01", entries: [], checkins: new Set(["2026-12-28"]) }, now);
     expect(w.days[1].status).toBe("open");
     expect(w.total).toBe(500);

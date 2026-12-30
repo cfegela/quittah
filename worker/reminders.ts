@@ -10,7 +10,7 @@ const ACTIVE_WINDOW_DAYS = 14;
 // Reminder windows in the player's local time. The cron runs every 15 minutes and
 // reminder_log dedupes, so a window only needs to be wide enough to survive a skipped run.
 const EVENING = { from: 20 * 60 + 30, until: 23 * 60 }; // 8:30pm–11pm, about today
-const MORNING = { from: 9 * 60, until: 11 * 60 + 30 }; // 9am–11:30am, about yesterday (locks at noon)
+const MORNING = { from: 9 * 60, until: 11 * 60 + 30 }; // 9am–11:30am, about yesterday (locks at midnight tonight)
 
 export type ReminderKind = "evening" | "morning";
 
@@ -51,12 +51,11 @@ export function dueReminder(
     return { kind: "evening", date: clock.date };
   }
   const yesterday = addDays(clock.date, -1);
-  const hour = Math.floor(clock.minutes / 60);
   if (
     inWindow(MORNING) &&
     yesterday >= startDate &&
     !checkedIn.has(yesterday) &&
-    !isLocked(yesterday, { date: clock.date, hour })
+    !isLocked(yesterday, { date: clock.date })
   ) {
     return { kind: "morning", date: yesterday };
   }
@@ -127,11 +126,11 @@ export function reminderEmail(user: Pick<Candidate, "name" | "email" | "unsubscr
   const first = user.name.trim().split(/\s+/)[0] || "there";
   const unsubscribe = `${SITE}/email/unsubscribe?t=${user.unsubscribe_token}`;
   const link = kind === "evening" ? `${SITE}/` : `${SITE}/?day=yesterday`;
-  const subject = kind === "evening" ? "Log your day on Quittah" : "Yesterday isn’t logged yet. You have until noon";
+  const subject = kind === "evening" ? "Log your day on Quittah" : "Yesterday isn’t logged yet. You have until midnight";
   const lead =
     kind === "evening"
       ? "You haven’t logged today yet. Take a few seconds to record your day."
-      : "Yesterday still isn’t logged. You can add to it until noon today.";
+      : "Yesterday still isn’t logged. You can add to it until midnight tonight.";
   const button = kind === "evening" ? "Log today" : "Log yesterday";
 
   const text = `Hi ${first},

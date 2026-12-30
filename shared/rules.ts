@@ -1,8 +1,6 @@
 // Scoring rules for Quittah. Shared by the worker (authoritative) and the UI (display).
 
 export const WEEKLY_START_POINTS = 500;
-/** Local hour on the following day at which a day locks. */
-export const LOG_DEADLINE_HOUR = 12;
 
 export type ActivityType =
   | "drink"

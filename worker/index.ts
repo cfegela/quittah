@@ -235,7 +235,7 @@ async function checkLoggable(c: Context<AppEnv>, date: unknown): Promise<string 
   const now = localNow(new Date(), user.timezone);
   if (date > now.date) return c.json({ error: "You can't log a day that hasn't happened yet." }, 409);
   if (!canLog(date, now)) {
-    return c.json({ error: "That day is locked. Days close at noon the next day." }, 409);
+    return c.json({ error: "That day is locked. Each day closes at midnight at the end of the next day." }, 409);
   }
   return date;
 }

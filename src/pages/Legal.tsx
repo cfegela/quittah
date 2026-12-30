@@ -104,7 +104,7 @@ export function PrivacyPage() {
         <li>To show league leaderboards and keep them updated in real time.</li>
         <li>
           To email you a reminder when a day isn’t logged yet: at 8:30pm if today isn’t logged, and at 9am if yesterday
-          still needs logging before noon. Reminders are on by default, go only to players who’ve been active in the
+          still isn’t logged. Reminders are on by default, go only to players who’ve been active in the
           last two weeks, and never include what you logged.
         </li>
         <li>To keep the service secure, prevent abuse, and fix problems.</li>
@@ -176,7 +176,7 @@ export function PrivacyPage() {
           <strong>Delete your account</strong> at any time from Settings → Delete my account.
         </li>
         <li>
-          <strong>Remove entries</strong> from today, or from yesterday until noon, with the − button on the tracker.
+          <strong>Remove entries</strong> from today or yesterday with the − button on the tracker.
         </li>
         <li>
           <strong>Leave a league</strong> at any time. Your scores leave with you.

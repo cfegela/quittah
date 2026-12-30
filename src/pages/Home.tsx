@@ -47,7 +47,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
 
       {yesterdayPending && selected === "today" && (
         <button className="banner" onClick={() => setSelected("yesterday")}>
-          <strong>Yesterday isn't logged yet.</strong> You can still add to it until noon today. →
+          <strong>Yesterday isn't logged yet.</strong> You can still add to it until midnight tonight. →
         </button>
       )}
 
@@ -63,7 +63,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
               className={selected === "yesterday" ? "on" : ""}
               onClick={() => setSelected("yesterday")}
               disabled={!me.yesterdayOpen}
-              title={me.yesterdayOpen ? undefined : "Yesterday closed at noon"}
+              title={me.yesterdayOpen ? undefined : "Yesterday was before you started"}
             >
               Yesterday
             </button>
@@ -127,7 +127,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
             <span className="pending">{selected === "today" ? "Today" : "Yesterday"} isn’t logged yet.</span>
           )}
           <p className="hint">
-            Each day stays open until noon the next day.
+            You can log today or yesterday. Each day stays open until midnight the next day.
           </p>
         </div>
       </section>

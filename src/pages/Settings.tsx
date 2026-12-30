@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ACTIVITIES, LOG_DEADLINE_HOUR, WEEKLY_START_POINTS } from "../../shared/rules";
+import { ACTIVITIES, WEEKLY_START_POINTS } from "../../shared/rules";
 import { api, type Me } from "../api";
 import { Avatar } from "../App";
 import { Link } from "../router";
@@ -76,7 +76,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
           <span>
             <strong>Remind me to log</strong>
             <span className="muted small">
-              An email at 8:30pm if you haven’t logged today, and at 9am if yesterday still needs logging before noon.
+              An email at 8:30pm if you haven’t logged today, and at 9am if yesterday still isn’t logged.
               Sent to {me.user.email}.
             </span>
           </span>
@@ -104,7 +104,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
           {ACTIVITIES.map((a) => (
             <li key={a.type}>{a.emoji} <strong>{a.label}:</strong> {a.rule}</li>
           ))}
-          <li>⏰ Each day stays open for logging until {LOG_DEADLINE_HOUR === 12 ? "noon" : `${LOG_DEADLINE_HOUR}:00`} the next day.</li>
+          <li>⏰ You can log today or yesterday: each day stays open until midnight the next day.</li>
           <li>🤝 It's all on the honor system.</li>
         </ul>
       </section>
