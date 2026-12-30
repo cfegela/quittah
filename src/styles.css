@@ -154,6 +154,14 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .pos { color: var(--good); }
 .neg { color: var(--bad); }
 
+.activity-group + .activity-group { margin-top: 10px; }
+.group-label {
+  margin: 8px 0 0; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em;
+  display: flex; align-items: center; gap: 8px;
+}
+.group-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.activity-group.negative .group-label { color: var(--ember); }
+.activity-group.positive .group-label { color: var(--good); }
 .activities { list-style: none; margin: 0; padding: 0; }
 .activity { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .activity:first-child { border-top: 0; }

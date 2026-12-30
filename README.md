@@ -8,13 +8,13 @@ A gamified harm reduction app. Players start each week with 500 points, log thei
 |---|---|---|
 | Weekly starting balance | +500 | resets Monday 00:00 (player's timezone) |
 | Alcoholic drink | −50 each | none |
+| Restaurant meal | −50 each | 3, then blocked |
 | THC, first use of the day | +50 | — |
 | THC, each use after | −50 each | none |
 | Exercise, per 30 min | +25 | 4 (2 hours) |
 | Read a book, per 30 min | +25 | 2 (1 hour) |
 | Take medications | +50 | 1 |
 | Sleep 8 hours | +50 | 1 |
-| Restaurant meal | −50 each | 3, then blocked |
 | Eat a salad | +25 | 1 |
 | Sexual activity | +50 | 1 |
 | Day not logged by noon the next day | −100 | — |

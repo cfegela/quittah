@@ -16,8 +16,16 @@ export type ActivityType =
   | "salad"
   | "sex";
 
+export type ActivityGroup = "negative" | "positive";
+
+export const ACTIVITY_GROUPS: { group: ActivityGroup; label: string }[] = [
+  { group: "negative", label: "Costs points" },
+  { group: "positive", label: "Earns points" },
+];
+
 export interface ActivityDef {
   type: ActivityType;
+  group: ActivityGroup;
   label: string;
   unit: string;
   emoji: string;
@@ -27,16 +35,18 @@ export interface ActivityDef {
   rule: string;
 }
 
+// Listed in display order: negative activities first, then positive.
 export const ACTIVITIES: ActivityDef[] = [
-  { type: "drink", label: "Alcoholic drink", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each" },
-  { type: "thc", label: "THC", unit: "use", emoji: "🌿", dailyMax: null, rule: "+50 first of the day, −50 after" },
-  { type: "exercise", label: "Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
-  { type: "reading", label: "Read a book", unit: "30 min", emoji: "📚", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr" },
-  { type: "meds", label: "Take medications", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day" },
-  { type: "sleep", label: "Sleep 8 hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day" },
-  { type: "restaurant", label: "Restaurant meal", unit: "meal", emoji: "🍔", dailyMax: 3, rule: "−50 each, max 3" },
-  { type: "salad", label: "Eat a salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+25, once a day" },
-  { type: "sex", label: "Sexual activity", unit: "time", emoji: "💕", dailyMax: 1, rule: "+50, once a day" },
+  { type: "drink", group: "negative", label: "Alcoholic drink", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each" },
+  { type: "restaurant", group: "negative", label: "Restaurant meal", unit: "meal", emoji: "🍔", dailyMax: 3, rule: "−50 each, max 3" },
+  // Mixed: the first use earns points, every use after costs them.
+  { type: "thc", group: "negative", label: "THC", unit: "use", emoji: "🌿", dailyMax: null, rule: "+50 first of the day, −50 after" },
+  { type: "exercise", group: "positive", label: "Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
+  { type: "reading", group: "positive", label: "Read a book", unit: "30 min", emoji: "📚", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr" },
+  { type: "meds", group: "positive", label: "Take medications", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day" },
+  { type: "sleep", group: "positive", label: "Sleep 8 hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day" },
+  { type: "salad", group: "positive", label: "Eat a salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+25, once a day" },
+  { type: "sex", group: "positive", label: "Sexual activity", unit: "time", emoji: "💕", dailyMax: 1, rule: "+50, once a day" },
 ];
 
 export const ACTIVITY_BY_TYPE: Record<ActivityType, ActivityDef> = Object.fromEntries(

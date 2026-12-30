@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ACTIVITIES, MISSED_DAY_PENALTY, WEEKLY_START_POINTS, pointsFor, type ActivityType } from "../../shared/rules";
+import { ACTIVITIES, ACTIVITY_GROUPS, MISSED_DAY_PENALTY, WEEKLY_START_POINTS, pointsFor, type ActivityType } from "../../shared/rules";
 import { addDays, type DaySummary } from "../../shared/week";
 import { api, type Me } from "../api";
 import { formatPoints } from "../App";
@@ -70,45 +70,50 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           </div>
         </div>
 
-        <ul className="activities">
-          {ACTIVITIES.map((a) => {
-            const count = day.counts[a.type] ?? 0;
-            const atMax = a.dailyMax !== null && count >= a.dailyMax;
-            const next = pointsFor(a.type, count + 1) - pointsFor(a.type, count);
-            return (
-              <li key={a.type} className="activity">
-                <span className="activity-emoji" aria-hidden="true">{a.emoji}</span>
-                <div className="activity-text">
-                  <div className="activity-label">{a.label}</div>
-                  <div className="activity-rule">{a.rule}</div>
-                </div>
-                <div className="counter">
-                  <button
-                    className="round"
-                    aria-label={`Remove one ${a.unit}`}
-                    disabled={busy || count === 0}
-                    onClick={() => run(() => api.removeEntry(date, a.type as ActivityType))}
-                  >
-                    −
-                  </button>
-                  <span className="count" aria-label={`${count} logged`}>
-                    {count}
-                    {a.dailyMax !== null && <small>/{a.dailyMax}</small>}
-                  </span>
-                  <button
-                    className={`round add ${next < 0 ? "costs" : "earns"}`}
-                    aria-label={`Log one ${a.unit} (${formatPoints(next)})`}
-                    title={atMax ? "Daily limit reached" : `${formatPoints(next)} points`}
-                    disabled={busy || atMax}
-                    onClick={() => run(() => api.addEntry(date, a.type as ActivityType))}
-                  >
-                    +
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        {ACTIVITY_GROUPS.map((g) => (
+          <section key={g.group} className={`activity-group ${g.group}`} aria-label={g.label}>
+            <h3 className="group-label">{g.label}</h3>
+            <ul className="activities">
+              {ACTIVITIES.filter((a) => a.group === g.group).map((a) => {
+                const count = day.counts[a.type] ?? 0;
+                const atMax = a.dailyMax !== null && count >= a.dailyMax;
+                const next = pointsFor(a.type, count + 1) - pointsFor(a.type, count);
+                return (
+                  <li key={a.type} className="activity">
+                    <span className="activity-emoji" aria-hidden="true">{a.emoji}</span>
+                    <div className="activity-text">
+                      <div className="activity-label">{a.label}</div>
+                      <div className="activity-rule">{a.rule}</div>
+                    </div>
+                    <div className="counter">
+                      <button
+                        className="round"
+                        aria-label={`Remove one ${a.unit}`}
+                        disabled={busy || count === 0}
+                        onClick={() => run(() => api.removeEntry(date, a.type as ActivityType))}
+                      >
+                        −
+                      </button>
+                      <span className="count" aria-label={`${count} logged`}>
+                        {count}
+                        {a.dailyMax !== null && <small>/{a.dailyMax}</small>}
+                      </span>
+                      <button
+                        className={`round add ${next < 0 ? "costs" : "earns"}`}
+                        aria-label={`Log one ${a.unit} (${formatPoints(next)})`}
+                        title={atMax ? "Daily limit reached" : `${formatPoints(next)} points`}
+                        disabled={busy || atMax}
+                        onClick={() => run(() => api.addEntry(date, a.type as ActivityType))}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
 
         {error && <p className="error">{error}</p>}
 
