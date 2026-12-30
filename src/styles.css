@@ -92,14 +92,20 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 
 /* Landing */
 .landing {
-  min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 24px; text-align: center; gap: 18px;
+  /* Matches the logo artwork's own background so the image has no visible edge. */
+  min-height: 100vh; background: #1f1839;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding: calc(16px + env(safe-area-inset-top)) 20px 32px; text-align: center; gap: 14px;
 }
 .landing-logo {
-  width: min(440px, 92vw); height: auto; margin-bottom: -24px;
-  /* The artwork sits on a square navy field; feather its edges into the page. */
-  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
-  mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+  width: min(600px, 100%); height: auto; display: block;
+  /* Soften the outer few percent so the square edge never shows. */
+  --edge: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent),
+    linear-gradient(to bottom, transparent, #000 4%, #000 96%, transparent);
+  -webkit-mask-image: var(--edge);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--edge);
+  mask-composite: intersect;
 }
 .landing-pitch { max-width: 420px; color: var(--muted); margin: 0; }
 .center-screen { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }

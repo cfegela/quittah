@@ -82,7 +82,7 @@ function Landing({ redirect }: { redirect: string }) {
   const joining = redirect.startsWith("/join/");
   return (
     <div className="landing">
-      <img className="landing-logo" src="/logo-1024.jpg" alt="Quittah — Level up your life" width={420} height={420} />
+      <img className="landing-logo" src="/logo-1024.jpg" alt="Quittah — Level up your life" width={600} height={600} />
       <p className="landing-pitch">
         A harm reduction game you play with friends. Everyone starts the week with 500 points. Make good choices, keep
         your points, and climb your league's leaderboard.
