@@ -34,8 +34,7 @@ export interface ActivityDef {
   rule: string;
 }
 
-// Listed in display order: negative, then in-moderation, then positive.
-export const ACTIVITIES: ActivityDef[] = [
+const ACTIVITY_LIST: ActivityDef[] = [
   { type: "drink", group: "negative", label: "Alcoholic drink", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each" },
   { type: "restaurant", group: "negative", label: "Restaurant meal", unit: "meal", emoji: "🍔", dailyMax: null, rule: "−50 each" },
   // In moderation: the first of the day earns points, every one after costs them.
@@ -48,6 +47,13 @@ export const ACTIVITIES: ActivityDef[] = [
   { type: "salad", group: "positive", label: "Eat a salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+50, once a day" },
   { type: "sex", group: "positive", label: "Sexual activity", unit: "time", emoji: "💕", dailyMax: 1, rule: "+50, once a day" },
 ];
+
+// Display order: groups as listed in ACTIVITY_GROUPS, activities alphabetical within each group.
+export const ACTIVITIES: ActivityDef[] = [...ACTIVITY_LIST].sort(
+  (a, b) =>
+    ACTIVITY_GROUPS.findIndex((g) => g.group === a.group) - ACTIVITY_GROUPS.findIndex((g) => g.group === b.group) ||
+    a.label.localeCompare(b.label),
+);
 
 export const ACTIVITY_BY_TYPE: Record<ActivityType, ActivityDef> = Object.fromEntries(
   ACTIVITIES.map((a) => [a.type, a]),
