@@ -181,7 +181,7 @@ export const emailRoutes = new Hono<AppEnv>();
 
 function page(title: string, body: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} · Quittah</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>${title} · Quittah</title><link rel="icon" href="/favicon.png" type="image/png">
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#16142e;color:#fbf1dc;font-family:system-ui,sans-serif;padding:24px}
 .c{max-width:420px;background:#221f45;border:1px solid #3a3566;border-radius:18px;padding:28px;text-align:center}
 h1{color:#ffc53d;font-size:1.4rem;margin:0 0 10px}p{color:#b3abcf;line-height:1.5}a{color:#ffc53d}

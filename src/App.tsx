@@ -69,8 +69,7 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <Link href="/" className="brand">
-          <img src="/logo-mark.svg" alt="" width={34} height={34} />
-          <span>Quittah</span>
+          Quittah
         </Link>
         <nav className="topnav">
           <Link href="/settings" className="avatar-link" aria-label="Settings">
@@ -88,16 +87,26 @@ function Landing({ redirect }: { redirect: string }) {
   const joining = redirect.startsWith("/join/");
   return (
     <div className="landing">
-      <img className="landing-logo" src="/logo-1024.jpg" alt="Quittah — Level up your life" width={600} height={600} />
-      <p className="landing-pitch">
-        A harm reduction game you play with friends. Everyone gets 500 points every Monday. Make good choices, keep
-        your points, and climb your league's leaderboard.
-      </p>
-      <a className="btn btn-google" href={signInUrl(redirect)}>
-        <GoogleMark />
-        {joining ? "Sign in with Google to join" : "Sign in with Google"}
-      </a>
-      <LegalFooter links={false} />
+      <div className="landing-inner">
+        <div className="landing-top">
+          <span className="landing-word">Quittah</span>
+          <span className="landing-tag">Level up your life</span>
+        </div>
+        <img className="landing-phoenix" src="/phoenix.png" alt="Quittah phoenix" width={640} height={640} />
+        <h1 className="landing-title">
+          Rise every <span>Monday.</span>
+        </h1>
+        <p className="landing-pitch">
+          A harm reduction game you play with friends. Everyone gets 500 points every Monday. Make good choices, keep
+          your points, and climb your league's leaderboard.
+        </p>
+        <a className="btn btn-google" href={signInUrl(redirect)}>
+          <GoogleMark />
+          {joining ? "Sign in with Google to join" : "Sign in with Google"}
+        </a>
+        <p className="landing-note">Totals only. Nobody sees what you log.</p>
+        <LegalFooter links={false} />
+      </div>
     </div>
   );
 }

@@ -3,7 +3,6 @@ import { categoryOf, customPoints, describeCustom } from "../../shared/custom";
 import { Flag } from "../Flag";
 import { ACTIVITIES, ACTIVITY_GROUPS, WEEKLY_START_POINTS, pointsFor } from "../../shared/rules";
 import { addDays, type DaySummary } from "../../shared/week";
-import { formatRange } from "../dates";
 import { api, type Me } from "../api";
 import { formatPoints } from "../App";
 import { Link, navigate } from "../router";
@@ -23,6 +22,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   // Yesterday may belong to last week (on Mondays), so the server sends it separately.
   const day: DaySummary = date === yesterday ? me.yesterday : me.week.days.find((d) => d.date === date)!;
   const yesterdayPending = me.yesterdayOpen && !me.yesterday.checkedIn;
+  const loggedDays = me.week.days.filter((d) => d.checkedIn).length;
 
   async function run(fn: () => Promise<Me>) {
     setBusy(true);
@@ -38,11 +38,17 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
 
   return (
     <div className="stack">
-      <section className="card score-card">
-        <div className="score-label">Total</div>
-        <div className={`score-big ${me.total < 0 ? "neg" : ""}`}>{me.total.toLocaleString()}</div>
-        <div className="score-sub">
-          +{WEEKLY_START_POINTS} every Monday · {formatRange(me.week.start, me.week.end)}
+      <section className="score-hero" aria-label="Your score">
+        <div className="score-top">
+          <WeekRing logged={loggedDays} />
+          <div className="score-text">
+            <div className="score-label">Total</div>
+            <div className={`score-big ${me.total < 0 ? "neg" : ""}`}>{me.total.toLocaleString()}</div>
+            <div className="score-sub">+{WEEKLY_START_POINTS} every Monday</div>
+            <div className="score-days">
+              {loggedDays} of 7 days logged
+            </div>
+          </div>
         </div>
         <WeekStrip days={me.week.days} today={me.today} />
       </section>
@@ -55,7 +61,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
 
       <section className="card">
         <div className="log-header">
-          <div className="seg" role="tablist">
+          <div className="day-tabs" role="tablist">
             <button role="tab" aria-selected={selected === "today"} className={selected === "today" ? "on" : ""} onClick={() => setSelected("today")}>
               Today
             </button>
@@ -166,7 +172,7 @@ function ActivityRow(props: {
   const atMax = dailyMax !== null && count >= dailyMax;
   return (
     <li className="activity">
-      <span className="activity-emoji" aria-hidden="true">{emoji}</span>
+      <span className="activity-tile" aria-hidden="true">{emoji}</span>
       <div className="activity-text">
         <div className="activity-label">{label}</div>
         <div className="activity-rule">{rule}</div>
@@ -193,15 +199,56 @@ function ActivityRow(props: {
   );
 }
 
+const RING_R = 66;
+const RING_C = 2 * Math.PI * RING_R;
+
+/** The phoenix inside a ring that fills as the player logs each day of the week. */
+function WeekRing({ logged }: { logged: number }) {
+  const filled = (Math.min(logged, 7) / 7) * RING_C;
+  return (
+    <div className="week-ring">
+      <svg viewBox="0 0 150 150" role="img" aria-label={`${logged} of 7 days logged this week`}>
+        <defs>
+          <linearGradient id="ember-ring" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stopColor="#e8261f" />
+            <stop offset="0.55" stopColor="#ff6a1f" />
+            <stop offset="1" stopColor="#ffc53d" />
+          </linearGradient>
+        </defs>
+        <circle cx="75" cy="75" r={RING_R} fill="none" stroke="var(--card-2)" strokeWidth="10" />
+        {logged > 0 && (
+          <circle
+            cx="75"
+            cy="75"
+            r={RING_R}
+            fill="none"
+            stroke="url(#ember-ring)"
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={`${filled} ${RING_C}`}
+            transform="rotate(-90 75 75)"
+          />
+        )}
+      </svg>
+      <img src="/phoenix-240.png" alt="" width={240} height={240} />
+    </div>
+  );
+}
+
 function WeekStrip({ days, today }: { days: DaySummary[]; today: string }) {
   return (
-    <ol className="week-strip">
+    <ol className="week-strip" aria-label="This week">
       {days.map((d, i) => {
+        const shown = d.status === "done" || (d.status === "open" && d.checkedIn);
         return (
-          <li key={d.date} className={`wday ${d.status} ${d.date === today ? "today" : ""}`} title={dayTitle(d)}>
-            <span className="wday-name">{DAY_NAMES[i]}</span>
-            <span className="wday-pts">
-              {d.status === "future" || d.status === "before-start" || d.status === "unlogged" ? "·" : formatPoints(d.points)}
+          <li
+            key={d.date}
+            className={`wday ${d.status} ${d.checkedIn ? "logged" : ""} ${d.date === today ? "today" : ""}`}
+            title={dayTitle(d)}
+          >
+            <span className="wday-dot">{DAY_NAMES[i].charAt(0)}</span>
+            <span className={`wday-pts ${d.points < 0 ? "neg" : d.points > 0 ? "pos" : ""}`}>
+              {shown ? formatPoints(d.points) : "–"}
             </span>
           </li>
         );
