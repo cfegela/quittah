@@ -27,6 +27,19 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
     }
   }
 
+  async function deleteAccount() {
+    const ok = confirm(
+      "Delete your Quittah account? This permanently removes your profile, every entry you've logged, and your league memberships. It can't be undone.",
+    );
+    if (!ok) return;
+    try {
+      await api.deleteAccount();
+      window.location.href = "/";
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Could not delete your account");
+    }
+  }
+
   async function signOut() {
     await api.logout();
     window.location.href = "/";
@@ -70,6 +83,15 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
       </section>
 
       <button className="btn btn-ghost" onClick={signOut}>Sign out</button>
+
+      <section className="card danger-zone">
+        <h2>Delete my account</h2>
+        <p className="muted small">
+          Permanently removes your profile, everything you've logged, and your league memberships. Leagues you created
+          pass to another member. This can't be undone.
+        </p>
+        <button className="btn btn-ghost danger" onClick={deleteAccount}>Delete my account</button>
+      </section>
     </div>
   );
 }

@@ -10,7 +10,7 @@ import {
   type LocalNow,
   type WeekSummary,
 } from "../shared/week";
-import { authRoutes, getSessionUserId, randomToken } from "./auth";
+import { authRoutes, clearSessionCookie, getSessionUserId, randomToken } from "./auth";
 import type { AppEnv, Env } from "./env";
 
 export { LeagueRoom } from "./leagueRoom";
@@ -166,6 +166,31 @@ async function readJson<T>(c: Context<AppEnv>): Promise<Partial<T>> {
 }
 
 api.get("/me", async (c) => c.json(await meState(c.env, c.get("userId"))));
+
+// Permanently delete the account and everything logged under it.
+api.delete("/me", async (c) => {
+  const userId = c.get("userId");
+  const { results: leagues } = await c.env.DB.prepare("SELECT league_id FROM league_members WHERE user_id = ?")
+    .bind(userId)
+    .all<{ league_id: string }>();
+  await c.env.DB.batch([
+    // Hand leagues this player owns to their longest-standing other member...
+    c.env.DB.prepare(
+      `UPDATE leagues SET owner_id = (
+         SELECT user_id FROM league_members WHERE league_id = leagues.id AND user_id != ?1 ORDER BY joined_at LIMIT 1)
+       WHERE owner_id = ?1 AND EXISTS (SELECT 1 FROM league_members WHERE league_id = leagues.id AND user_id != ?1)`,
+    ).bind(userId),
+    // ...and delete the ones nobody else is in.
+    c.env.DB.prepare("DELETE FROM leagues WHERE owner_id = ?").bind(userId),
+    // Sessions, entries, check-ins and memberships cascade from the user row.
+    c.env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+  ]);
+  // Leagues the player had left (but still owned) are covered above; clean up any now-empty ones.
+  await c.env.DB.prepare("DELETE FROM leagues WHERE NOT EXISTS (SELECT 1 FROM league_members m WHERE m.league_id = leagues.id)").run();
+  clearSessionCookie(c);
+  c.executionCtx.waitUntil(Promise.all(leagues.map((l) => notifyLeague(c.env, l.league_id))));
+  return c.json({ ok: true });
+});
 
 api.put("/me", async (c) => {
   const userId = c.get("userId");

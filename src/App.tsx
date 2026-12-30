@@ -5,6 +5,7 @@ import { Home } from "./pages/Home";
 import { LeaguePage } from "./pages/League";
 import { JoinPage } from "./pages/Join";
 import { SettingsPage } from "./pages/Settings";
+import { LegalFooter, PrivacyPage, TermsPage } from "./pages/Legal";
 
 type State = { status: "loading" } | { status: "signed-out" } | { status: "error"; message: string } | { status: "ready"; me: Me };
 
@@ -37,6 +38,10 @@ export function App() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load, state.status]);
+
+  // Legal pages are public: they render the same whether or not you're signed in.
+  if (path === "/privacy") return <PrivacyPage />;
+  if (path === "/terms") return <TermsPage />;
 
   if (state.status === "loading") return <div className="center-screen"><div className="spinner" /></div>;
   if (state.status === "signed-out") return <Landing redirect={path} />;
@@ -74,6 +79,7 @@ export function App() {
         </nav>
       </header>
       <main>{page}</main>
+      <LegalFooter />
     </div>
   );
 }
@@ -91,6 +97,11 @@ function Landing({ redirect }: { redirect: string }) {
         <GoogleMark />
         {joining ? "Sign in with Google to join" : "Sign in with Google"}
       </a>
+      <p className="consent">
+        For adults 21+. By signing in you agree to our <Link href="/terms">Terms</Link> and{" "}
+        <Link href="/privacy">Privacy Policy</Link>.
+      </p>
+      <LegalFooter />
     </div>
   );
 }

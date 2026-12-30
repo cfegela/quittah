@@ -79,6 +79,6 @@ cloudflare.config.ts  Worker, bindings, Durable Object exports
 migrations/           D1 schema
 shared/               Scoring rules and date math (used by worker + UI)
 worker/               API (index.ts), Google auth (auth.ts), LeagueRoom Durable Object
-src/                  React SPA: Home (logging), League (live leaderboard), Join, Settings
+src/                  React SPA: Home (logging), League (live leaderboard), Join, Settings, Legal (/privacy, /terms)
 public/               Logo and icons (source art in design/)
 ```

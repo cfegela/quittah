@@ -44,6 +44,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   me: () => request<Me>("GET", "/me"),
+  deleteAccount: () => request<{ ok: true }>("DELETE", "/me"),
   setTimezone: (timezone: string) => request<Me>("PUT", "/me", { timezone }),
   addEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries", { date, type }),
   removeEntry: (date: string, type: ActivityType) => request<Me>("POST", "/entries/remove", { date, type }),
