@@ -12,12 +12,17 @@ export default defineConfig((ctx) => ({
 		workersDev: true,
 		// Google sign-in only allows registered redirect URIs, so preview URLs could not sign in.
 		previewUrls: false,
+		domains: ["quittah.com", "www.quittah.com"],
 		assets: {
 			notFoundHandling: "single-page-application",
-			runWorkerFirst: ["/api/*", "/auth/*"],
+			// The Worker sees every request so it can redirect www and workers.dev to quittah.com.
+			runWorkerFirst: true,
 		},
 		env: {
 			// Schema lives in ./migrations.
+			ASSETS: bindings.assets(),
+			// Every other hostname redirects here; Google sign-in is registered for this origin only.
+			CANONICAL_HOST: bindings.text(ctx.mode === "development" ? "" : "quittah.com"),
 			DB: bindings.d1({ name: "quittah", id: D1_DATABASE_ID }),
 			LEAGUE_ROOM: bindings.durableObject({ worker: "quittah", exportName: "LeagueRoom" }),
 			GOOGLE_CLIENT_ID: bindings.secret(),

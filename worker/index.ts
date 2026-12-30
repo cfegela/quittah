@@ -67,6 +67,18 @@ function minRelevantDate(at: Date): string {
 
 const app = new Hono<AppEnv>();
 
+// Send www.quittah.com and the workers.dev URL to the canonical origin.
+app.use("*", async (c, next) => {
+  const url = new URL(c.req.url);
+  const canonical = c.env.CANONICAL_HOST;
+  if (canonical && url.hostname !== canonical && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
+    url.protocol = "https:";
+    url.host = canonical;
+    return c.redirect(url.toString(), 301);
+  }
+  await next();
+});
+
 app.route("/auth", authRoutes);
 
 const api = new Hono<AppEnv>();
@@ -361,6 +373,9 @@ api.post("/invites/:code/join", async (c) => {
 });
 
 app.route("/api", api);
+
+// Everything else is the SPA and its static files.
+app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
 app.onError((err, c) => {
   console.error(err);

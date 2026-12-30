@@ -54,7 +54,7 @@ npm run typecheck
 2. **Database:** already created (`D1_DATABASE_ID` in `cloudflare.config.ts`). For a fresh account, run `npx cf d1 create --name quittah` and update that id and the `db:migrate:*` scripts.
 3. **Apply the schema:** `npm run db:migrate:remote`
 4. **Create a Google OAuth client** (Google Cloud Console → APIs & Services → Credentials → OAuth client ID → Web application). Add these authorized redirect URIs:
-   - `https://<your-domain>/auth/callback` (for example `https://quittah.<subdomain>.workers.dev/auth/callback`)
+   - `https://quittah.com/auth/callback`
    - `http://localhost:5173/auth/callback` (only if you want real Google sign-in locally)
 5. **Deploy with secrets:** create `prod.secrets.env` (git-ignored) containing
    ```
@@ -64,6 +64,10 @@ npm run typecheck
    then run `npx cf deploy --secrets-file prod.secrets.env`. Later deploys can just run `npm run deploy`. To change a secret on the live Worker: `npx cf workers secrets update GOOGLE_CLIENT_SECRET --worker quittah --type secret_text`.
 
 To add a schema change later, run `npx cf d1 migrations create`, then apply it with the migrate scripts.
+
+## Domains
+
+Production is served at **https://quittah.com**. `www.quittah.com` and `quittah.cfegela.workers.dev` answer too, but the Worker 301-redirects them to `https://quittah.com`, the only origin registered with Google sign-in. The hostname is set with `CANONICAL_HOST` and `domains` in `cloudflare.config.ts`.
 
 ## Layout
 

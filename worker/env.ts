@@ -4,6 +4,8 @@ export interface Env {
   DB: D1Database;
   LEAGUE_ROOM: DurableObjectNamespace<LeagueRoom>;
   ASSETS: Fetcher;
+  /** Hostname that all traffic is redirected to; empty in development. */
+  CANONICAL_HOST: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   /** "true" enables /auth/dev on localhost. Local development only. */
