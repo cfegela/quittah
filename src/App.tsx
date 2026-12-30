@@ -97,7 +97,7 @@ function Landing({ redirect }: { redirect: string }) {
         <GoogleMark />
         {joining ? "Sign in with Google to join" : "Sign in with Google"}
       </a>
-      <LegalFooter />
+      <LegalFooter links={false} />
     </div>
   );
 }
