@@ -9,7 +9,7 @@ export function customIdOf(type: string): string | null {
   return type.startsWith(CUSTOM_PREFIX) ? type.slice(CUSTOM_PREFIX.length) : null;
 }
 
-/** What a commissioner enters. The emoji is picked by AI when the activity is created. */
+/** What a commissioner enters. */
 export interface CustomActivityInput {
   label: string;
   /** What one entry is, e.g. "30 min" or "glass". */
@@ -24,7 +24,6 @@ export interface CustomActivityInput {
 
 export interface CustomActivity extends CustomActivityInput {
   id: string;
-  emoji: string;
   /** The `type` its entries are stored under. */
   type: string;
 }
@@ -49,11 +48,74 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 /** Short description of the scoring, in the same style as the built-in activities. */
 export function describeCustom(a: CustomActivityInput): string {
   let rule: string;
+  const each = a.unit === UNIT.each;
   if (a.dailyMax === 1) return `${signed(a.firstPoints)}, once a day`;
-  if (a.firstPoints === a.afterPoints) rule = `${signed(a.firstPoints)} per ${a.unit}`;
+  if (a.firstPoints === a.afterPoints) rule = each ? `${signed(a.firstPoints)} each` : `${signed(a.firstPoints)} per ${a.unit}`;
+  else if (each) rule = `${signed(a.firstPoints)} first of the day, ${signed(a.afterPoints)} after`;
   else rule = `${signed(a.firstPoints)} first ${a.unit} of the day, ${signed(a.afterPoints)} after`;
-  if (a.dailyMax !== null) rule += `, up to ${a.dailyMax} a day`;
+  if (a.dailyMax !== null) {
+    rule += a.unit === UNIT.halfHour ? `, up to ${formatHours(a.dailyMax / 2)}` : `, up to ${a.dailyMax} a day`;
+  }
   return rule;
+}
+
+const formatHours = (h: number) => (h === 1 ? "1 hr" : `${h} hrs`);
+
+// ---- The choices the Add/Edit form offers, and how they map onto the settings above ----
+
+export type CustomCategory = "negative" | "moderation" | "positive";
+export type CustomIncrement = "each" | "halfHour" | "daily";
+
+export const CATEGORY_CHOICES: { value: CustomCategory; label: string; hint: string }[] = [
+  { value: "negative", label: "Cut back", hint: "Costs points every time" },
+  { value: "moderation", label: "In moderation", hint: "First one each day earns, each after costs" },
+  { value: "positive", label: "Do more", hint: "Earns points" },
+];
+export const POINT_CHOICES = [25, 50, 100] as const;
+export const INCREMENT_CHOICES: { value: CustomIncrement; label: string }[] = [
+  { value: "each", label: "Each time" },
+  { value: "halfHour", label: "Per 30 min" },
+  { value: "daily", label: "Once a day" },
+];
+
+const UNIT = { each: "time", halfHour: "30 min", daily: "day" } as const;
+/** "Do more" in 30-minute steps stops earning after 2 hours a day, like Exercise and Reading. */
+const HALF_HOUR_POSITIVE_MAX = 4;
+
+export interface CustomChoices {
+  label: string;
+  category: CustomCategory;
+  points: number;
+  increment: CustomIncrement;
+}
+
+/** "In moderation" needs an "after", so it can't be once a day. */
+export const incrementAllowed = (category: CustomCategory, increment: CustomIncrement) =>
+  !(category === "moderation" && increment === "daily");
+
+export function fromChoices(c: CustomChoices): CustomActivityInput {
+  const increment = incrementAllowed(c.category, c.increment) ? c.increment : "each";
+  const p = c.points;
+  const [firstPoints, afterPoints] =
+    c.category === "negative" ? [-p, -p] : c.category === "moderation" ? [p, -p] : [p, p];
+  const dailyMax =
+    increment === "daily" ? 1 : increment === "halfHour" && c.category === "positive" ? HALF_HOUR_POSITIVE_MAX : null;
+  return { label: c.label, unit: UNIT[increment], firstPoints, afterPoints, dailyMax };
+}
+
+/** Which type an activity is, from how it scores. Custom activities show a flag in this type's color. */
+export function categoryOf(a: Pick<CustomActivityInput, "firstPoints" | "afterPoints">): CustomCategory {
+  return a.firstPoints < 0 ? "negative" : a.afterPoints < 0 ? "moderation" : "positive";
+}
+
+/** The closest form choices for an existing activity, for editing it. */
+export function toChoices(a: CustomActivityInput): CustomChoices {
+  const category = categoryOf(a);
+  const size = Math.abs(a.firstPoints) || Math.abs(a.afterPoints);
+  const points = POINT_CHOICES.reduce((best, p) => (Math.abs(p - size) < Math.abs(best - size) ? p : best), POINT_CHOICES[0]);
+  const increment: CustomIncrement =
+    a.dailyMax === 1 && category !== "moderation" ? "daily" : a.unit === UNIT.halfHour ? "halfHour" : "each";
+  return { label: a.label, category, points, increment };
 }
 
 /** Check and tidy what a commissioner entered. Returns the cleaned activity, or an error to show them. */

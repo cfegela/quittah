@@ -93,7 +93,13 @@ export const api = {
   setLeagueActivities: (id: string, counted: ActivityType[]) =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/activities`, { counted }),
   addCustomActivity: (id: string, activity: CustomActivityInput) =>
-    request<{ ok: true; id: string; emoji: string }>("POST", `/leagues/${encodeURIComponent(id)}/custom-activities`, activity),
+    request<{ ok: true; id: string }>("POST", `/leagues/${encodeURIComponent(id)}/custom-activities`, activity),
+  updateCustomActivity: (id: string, activityId: string, activity: CustomActivityInput) =>
+    request<{ ok: true }>(
+      "PUT",
+      `/leagues/${encodeURIComponent(id)}/custom-activities/${encodeURIComponent(activityId)}`,
+      activity,
+    ),
   deleteCustomActivity: (id: string, activityId: string) =>
     request<{ ok: true }>(
       "DELETE",

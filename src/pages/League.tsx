@@ -3,9 +3,23 @@ import { ACTIVITIES, ACTIVITY_GROUPS, type ActivityType } from "../../shared/rul
 import { api, ApiError, type LeagueRole, type LeagueView, type Me } from "../api";
 import { Avatar } from "../App";
 import { addDays, sundaysBetween } from "../../shared/week";
-import { CUSTOM_LIMITS, describeCustom, validateCustom, type CustomActivity } from "../../shared/custom";
+import {
+  CATEGORY_CHOICES,
+  CUSTOM_LIMITS,
+  INCREMENT_CHOICES,
+  POINT_CHOICES,
+  categoryOf,
+  describeCustom,
+  fromChoices,
+  incrementAllowed,
+  toChoices,
+  validateCustom,
+  type CustomActivity,
+  type CustomChoices,
+} from "../../shared/custom";
 import { formatDay, formatRange } from "../dates";
 import { FitName } from "../FitName";
+import { Flag } from "../Flag";
 import { Link, navigate } from "../router";
 
 const POLL_MS = 5 * 60 * 1000; // Safety net in case the live connection misses an update.
@@ -212,7 +226,8 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  // undefined: closed; null: adding a new one; an activity: editing it.
+  const [modal, setModal] = useState<CustomActivity | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<string | null>(null);
 
   async function removeCustom(a: CustomActivity) {
@@ -295,11 +310,18 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
             {view.customActivities.map((a) => (
               <li key={a.id}>
                 <div className="rule-row">
-                  <span className="activity-emoji" aria-hidden="true">{a.emoji}</span>
+                  <span className="activity-emoji"><Flag category={categoryOf(a)} /></span>
                   <span className="rule-text">
                     <span className="activity-label">{a.label}</span>
                     <span className="activity-rule">{describeCustom(a)}</span>
                   </span>
+                  <button
+                    className="btn btn-ghost btn-small rule-edit"
+                    disabled={deleting !== null}
+                    onClick={() => setModal(a)}
+                  >
+                    Edit
+                  </button>
                   <button
                     className="btn btn-ghost btn-small danger rule-delete"
                     disabled={deleting !== null}
@@ -313,16 +335,17 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
           </ul>
         </div>
       )}
-      <button className="link-button add-custom" onClick={() => setAdding(true)}>
+      <button className="link-button add-custom" onClick={() => setModal(null)}>
         + Add Custom Activity
       </button>
       {error && <p className="error">{error}</p>}
-      {adding && (
+      {modal !== undefined && (
         <CustomActivityModal
           leagueId={view.league.id}
-          onClose={() => setAdding(false)}
-          onAdded={async () => {
-            setAdding(false);
+          activity={modal ?? undefined}
+          onClose={() => setModal(undefined)}
+          onSaved={async () => {
+            setModal(undefined);
             await onChanged();
           }}
         />
@@ -331,21 +354,23 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
   );
 }
 
-const BLANK_CUSTOM = { label: "", unit: "", firstPoints: "50", afterPoints: "50", dailyMax: "" };
-
-/** Form for a new custom activity. Claude picks its emoji on save. */
+/** Add or edit a custom activity. */
 function CustomActivityModal({
   leagueId,
+  activity,
   onClose,
-  onAdded,
+  onSaved,
 }: {
   leagueId: string;
+  /** The activity being edited, or undefined to add a new one. */
+  activity?: CustomActivity;
   onClose: () => void;
-  onAdded: () => Promise<void>;
+  onSaved: () => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [form, setForm] = useState(BLANK_CUSTOM);
-  const [sameAfter, setSameAfter] = useState(true);
+  const [choices, setChoices] = useState<CustomChoices>(() =>
+    activity ? toChoices(activity) : { label: "", category: "positive", points: 50, increment: "each" },
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -353,18 +378,15 @@ function CustomActivityModal({
     dialog.current?.showModal();
   }, []);
 
-  const set = (k: keyof typeof BLANK_CUSTOM) => (e: { target: { value: string } }) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
-  const toInt = (v: string) => (v.trim() === "" ? NaN : Number(v));
-  const input = {
-    label: form.label,
-    unit: form.unit,
-    firstPoints: toInt(form.firstPoints),
-    afterPoints: sameAfter ? toInt(form.firstPoints) : toInt(form.afterPoints),
-    dailyMax: form.dailyMax.trim() === "" ? null : toInt(form.dailyMax),
-  };
+  const pick = <K extends keyof CustomChoices>(k: K, v: CustomChoices[K]) =>
+    setChoices((c) => {
+      const next = { ...c, [k]: v };
+      // In moderation can't be once a day; move to "each time" rather than leave an invalid pick.
+      if (!incrementAllowed(next.category, next.increment)) next.increment = "each";
+      return next;
+    });
+  const input = fromChoices(choices);
   const checked = validateCustom(input);
-  const preview = "error" in checked ? null : describeCustom(checked);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -375,10 +397,11 @@ function CustomActivityModal({
     setSaving(true);
     setError(null);
     try {
-      await api.addCustomActivity(leagueId, checked);
-      await onAdded();
+      if (activity) await api.updateCustomActivity(leagueId, activity.id, checked);
+      else await api.addCustomActivity(leagueId, checked);
+      await onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add the activity");
+      setError(err instanceof Error ? err.message : "Could not save the activity");
       setSaving(false);
     }
   }
@@ -386,45 +409,87 @@ function CustomActivityModal({
   return (
     <dialog ref={dialog} className="modal" onClose={onClose} onCancel={onClose}>
       <form className="modal-body" onSubmit={save}>
-        <h2>Add Custom Activity</h2>
-        <p className="muted small">It counts only in this league. AI picks its emoji when you save.</p>
+        <h2>{activity ? "Edit Custom Activity" : "Add Custom Activity"}</h2>
+        <p className="muted small">
+          {activity
+            ? "Changes apply to points already logged for it, too."
+            : "It counts only in this league."}
+        </p>
         <label className="field">
           <span>Name</span>
-          <input value={form.label} onChange={set("label")} maxLength={CUSTOM_LIMITS.label} placeholder="Meditate" required autoFocus />
+          <input
+            value={choices.label}
+            onChange={(e) => pick("label", e.target.value)}
+            maxLength={CUSTOM_LIMITS.label}
+            placeholder="Meditate"
+            required
+            autoFocus
+          />
         </label>
-        <label className="field">
-          <span>Logged per</span>
-          <input value={form.unit} onChange={set("unit")} maxLength={CUSTOM_LIMITS.unit} placeholder="10 min, glass, time…" required />
-        </label>
-        <div className="field-row">
-          <label className="field">
-            <span>{sameAfter ? "Points each" : "Points, first of the day"}</span>
-            <input type="number" inputMode="numeric" step={1} min={-CUSTOM_LIMITS.points} max={CUSTOM_LIMITS.points} value={form.firstPoints} onChange={set("firstPoints")} required />
-          </label>
-          {!sameAfter && (
-            <label className="field">
-              <span>Points, each after</span>
-              <input type="number" inputMode="numeric" step={1} min={-CUSTOM_LIMITS.points} max={CUSTOM_LIMITS.points} value={form.afterPoints} onChange={set("afterPoints")} required />
+
+        <fieldset className="choice-group">
+          <legend>Type</legend>
+          {CATEGORY_CHOICES.map((o) => (
+            <label key={o.value} className={`choice ${o.value} ${choices.category === o.value ? "on" : ""}`}>
+              <input
+                type="radio"
+                name="category"
+                value={o.value}
+                checked={choices.category === o.value}
+                onChange={() => pick("category", o.value)}
+              />
+              <span className="choice-text">
+                <span className="choice-label">{o.label}</span>
+                <span className="choice-hint">{o.hint}</span>
+              </span>
             </label>
-          )}
-        </div>
-        <label className="check">
-          <input type="checkbox" checked={!sameAfter} onChange={(e) => setSameAfter(!e.target.checked)} />
-          <span>Score the first one of the day differently (like red wine: +50 first, −50 after)</span>
-        </label>
-        <label className="field">
-          <span>Daily limit</span>
-          <input type="number" inputMode="numeric" step={1} min={1} max={CUSTOM_LIMITS.dailyMax} value={form.dailyMax} onChange={set("dailyMax")} placeholder="No limit" />
-        </label>
-        <p className="small muted">Use negative points for something to cut back on.</p>
-        {preview && <p className="preview">Scoring: <strong>{preview}</strong></p>}
+          ))}
+        </fieldset>
+
+        <fieldset className="choice-group inline">
+          <legend>Points</legend>
+          {POINT_CHOICES.map((p) => (
+            <label key={p} className={`choice ${choices.points === p ? "on" : ""}`}>
+              <input type="radio" name="points" value={p} checked={choices.points === p} onChange={() => pick("points", p)} />
+              <span className="choice-label">{p}</span>
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset className="choice-group inline">
+          <legend>Increments</legend>
+          {INCREMENT_CHOICES.map((o) => {
+            const allowed = incrementAllowed(choices.category, o.value);
+            return (
+              <label
+                key={o.value}
+                className={`choice ${choices.increment === o.value ? "on" : ""} ${allowed ? "" : "disabled"}`}
+                title={allowed ? undefined : "In moderation needs more than one a day"}
+              >
+                <input
+                  type="radio"
+                  name="increment"
+                  value={o.value}
+                  checked={choices.increment === o.value}
+                  disabled={!allowed}
+                  onChange={() => pick("increment", o.value)}
+                />
+                <span className="choice-label">{o.label}</span>
+              </label>
+            );
+          })}
+        </fieldset>
+
+        <p className="preview">
+          Scoring: <strong>{describeCustom(input)}</strong>
+        </p>
         {error && <p className="error">{error}</p>}
         <div className="modal-actions">
           <button type="button" className="btn btn-ghost" onClick={() => dialog.current?.close()}>
             Cancel
           </button>
-          <button className="btn" disabled={saving}>
-            {saving ? "Picking an emoji…" : "Add activity"}
+          <button className="btn" disabled={saving || !choices.label.trim()}>
+            {saving ? "Saving…" : activity ? "Save changes" : "Add activity"}
           </button>
         </div>
       </form>

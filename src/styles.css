@@ -323,7 +323,27 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .season-winner .player-name { font-size: 1.15rem; }
 
 .activity-group.custom .group-label { color: #b9a6ff; }
-.rule-delete { flex: none; margin-left: auto; }
+.rule-edit { flex: none; margin-left: auto; }
+.rule-delete { flex: none; }
+
+.choice-group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.choice-group legend { font-size: 0.8rem; color: var(--muted); padding: 0; margin-bottom: 6px; }
+.choice-group.inline { flex-direction: row; flex-wrap: wrap; }
+.choice-group.inline legend { width: 100%; }
+.choice {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--bg); cursor: pointer;
+}
+.choice-group.inline .choice { flex: 1 1 0; justify-content: center; padding: 10px 8px; }
+.choice input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--gold); }
+.choice.on { border-color: var(--gold); background: rgba(255, 197, 61, 0.1); }
+.choice.disabled { opacity: 0.4; cursor: not-allowed; }
+.choice-text { display: flex; flex-direction: column; min-width: 0; }
+.choice-label { font-weight: 700; white-space: nowrap; }
+.choice-hint { font-size: 0.78rem; color: var(--muted); }
+.choice.negative .choice-label { color: #ff6b6b; }
+.choice.moderation .choice-label { color: var(--gold); }
+.choice.positive .choice-label { color: var(--good); }
 .add-custom { display: block; margin-top: 14px; }
 
 .modal {
@@ -341,3 +361,8 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .check input { width: 18px; height: 18px; flex: none; margin: 1px 0 0; accent-color: var(--gold); }
 .preview { font-size: 0.9rem; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+
+.flag { width: 1.6em; height: 1.6em; display: block; }
+.flag.negative { color: #ff5c5c; }
+.flag.moderation { color: #ffc53d; }
+.flag.positive { color: #5fd97a; }

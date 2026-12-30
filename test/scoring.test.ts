@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customPoints, customType, describeCustom, validateCustom } from "../shared/custom";
+import { customPoints, customType, describeCustom, fromChoices, toChoices, validateCustom } from "../shared/custom";
 import { dayPoints, pointsFor, type ActivityType } from "../shared/rules";
 import { addDays, canLog, isLocked, isSunday, localNow, runningTotal, summarizeWeek, sundaysBetween, weekStart } from "../shared/week";
 
@@ -212,7 +212,7 @@ describe("custom activities", () => {
   });
 
   it("counts in a league's total only when passed in", () => {
-    const a = { ...meditate, id: "m1", type: customType("m1"), emoji: "🧘" };
+    const a = { ...meditate, id: "m1", type: customType("m1") };
     const entries = [
       { date: "2026-12-30", type: a.type },
       { date: "2026-12-30", type: a.type },
@@ -222,5 +222,37 @@ describe("custom activities", () => {
     const now = { date: "2026-12-30", hour: 9 };
     expect(runningTotal(data, now)).toBe(550);
     expect(runningTotal(data, now, { custom: [a] })).toBe(600);
+  });
+});
+
+describe("custom activity form choices", () => {
+  it("maps each type onto the built-in scoring patterns", () => {
+    expect(describeCustom(fromChoices({ label: "Soda", category: "negative", points: 50, increment: "each" }))).toBe("−50 each");
+    expect(describeCustom(fromChoices({ label: "Coffee", category: "moderation", points: 50, increment: "each" }))).toBe(
+      "+50 first of the day, −50 after",
+    );
+    expect(describeCustom(fromChoices({ label: "Walk", category: "positive", points: 25, increment: "halfHour" }))).toBe(
+      "+25 per 30 min, up to 2 hrs",
+    );
+    expect(describeCustom(fromChoices({ label: "Journal", category: "positive", points: 100, increment: "daily" }))).toBe(
+      "+100, once a day",
+    );
+  });
+
+  it("never makes in-moderation once a day", () => {
+    expect(fromChoices({ label: "Coffee", category: "moderation", points: 25, increment: "daily" })).toMatchObject({
+      unit: "time",
+      dailyMax: null,
+    });
+  });
+
+  it("round-trips choices for editing", () => {
+    for (const category of ["negative", "moderation", "positive"] as const) {
+      for (const increment of ["each", "halfHour", "daily"] as const) {
+        const c = { label: "X", category, points: 25, increment };
+        const expected = category === "moderation" && increment === "daily" ? { ...c, increment: "each" } : c;
+        expect(toChoices(fromChoices(c))).toEqual(expected);
+      }
+    }
   });
 });

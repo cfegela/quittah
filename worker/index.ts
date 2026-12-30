@@ -2,7 +2,6 @@ import { Hono, type Context } from "hono";
 import { ACTIVITIES, ACTIVITY_BY_TYPE, isActivityType, type ActivityType } from "../shared/rules";
 import { countedAt, localMidnightUtc, parseDisabled, type RulesChange } from "../shared/leagueRules";
 import { CUSTOM_LIMITS, customIdOf, customType, validateCustom, type CustomActivity } from "../shared/custom";
-import { pickEmoji } from "./emoji";
 import {
   addDays,
   canLog,
@@ -47,7 +46,6 @@ interface CustomRow {
   id: string;
   league_id: string;
   label: string;
-  emoji: string;
   unit: string;
   first_points: number;
   after_points: number;
@@ -55,14 +53,13 @@ interface CustomRow {
   deleted_at: number | null;
 }
 
-const CUSTOM_COLUMNS = "a.id, a.league_id, a.label, a.emoji, a.unit, a.first_points, a.after_points, a.daily_max, a.deleted_at";
+const CUSTOM_COLUMNS = "a.id, a.league_id, a.label, a.unit, a.first_points, a.after_points, a.daily_max, a.deleted_at";
 
 function toCustom(r: CustomRow): CustomActivity {
   return {
     id: r.id,
     type: customType(r.id),
     label: r.label,
-    emoji: r.emoji,
     unit: r.unit,
     firstPoints: r.first_points,
     afterPoints: r.after_points,
@@ -597,7 +594,7 @@ api.put("/leagues/:id/activities", async (c) => {
   return c.json({ ok: true });
 });
 
-// Commissioners and co-commissioners add custom activities. Claude picks the emoji.
+// Commissioners and co-commissioners add custom activities.
 api.post("/leagues/:id/custom-activities", async (c) => {
   const userId = c.get("userId");
   const leagueId = c.req.param("id");
@@ -614,16 +611,36 @@ api.post("/leagues/:id/custom-activities", async (c) => {
   if ((existing?.n ?? 0) >= CUSTOM_LIMITS.perLeague) {
     return c.json({ error: `A league can have up to ${CUSTOM_LIMITS.perLeague} custom activities.` }, 409);
   }
-  const emoji = await pickEmoji(c.env.ANTHROPIC_API_KEY, input);
   const id = crypto.randomUUID();
   await c.env.DB.prepare(
-    `INSERT INTO league_activities (id, league_id, label, emoji, unit, first_points, after_points, daily_max, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO league_activities (id, league_id, label, unit, first_points, after_points, daily_max, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(id, leagueId, input.label, emoji, input.unit, input.firstPoints, input.afterPoints, input.dailyMax, userId, Date.now())
+    .bind(id, leagueId, input.label, input.unit, input.firstPoints, input.afterPoints, input.dailyMax, userId, Date.now())
     .run();
   c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
-  return c.json({ ok: true, id, emoji });
+  return c.json({ ok: true, id });
+});
+
+// Edits apply to points already logged too.
+api.put("/leagues/:id/custom-activities/:activityId", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  if (!canManage(await roleIn(c.env, leagueId, userId))) {
+    return c.json({ error: "Only commissioners can edit activities." }, 403);
+  }
+  const input = validateCustom(await readJson(c));
+  if ("error" in input) return c.json({ error: input.error }, 400);
+  const activityId = c.req.param("activityId");
+  const res = await c.env.DB.prepare(
+    `UPDATE league_activities SET label = ?, unit = ?, first_points = ?, after_points = ?, daily_max = ?
+     WHERE id = ? AND league_id = ? AND deleted_at IS NULL`,
+  )
+    .bind(input.label, input.unit, input.firstPoints, input.afterPoints, input.dailyMax, activityId, leagueId)
+    .run();
+  if (res.meta.changes === 0) return c.json({ error: "That activity isn't in this league." }, 404);
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  return c.json({ ok: true });
 });
 
 // Deleting stops new logs. Entries already logged keep counting, so past standings don't change.

@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { customPoints, describeCustom } from "../../shared/custom";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { categoryOf, customPoints, describeCustom } from "../../shared/custom";
+import { Flag } from "../Flag";
 import { ACTIVITIES, ACTIVITY_GROUPS, WEEKLY_START_POINTS, pointsFor } from "../../shared/rules";
 import { addDays, type DaySummary } from "../../shared/week";
 import { formatRange } from "../dates";
@@ -111,7 +112,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
                   return (
                     <ActivityRow
                       key={a.id}
-                      emoji={a.emoji}
+                      emoji={<Flag category={categoryOf(a)} />}
                       label={a.label}
                       rule={describeCustom(a)}
                       unit={a.unit}
@@ -148,7 +149,8 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
 }
 
 function ActivityRow(props: {
-  emoji: string;
+  /** An emoji, or the flag icon for a custom activity. */
+  emoji: ReactNode;
   label: string;
   rule: string;
   unit: string;
