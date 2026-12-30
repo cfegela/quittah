@@ -99,7 +99,7 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
         </ol>
       </section>
 
-      <ScoringCard view={view} onChanged={load} />
+      {view.league.canManage && <ScoringCard view={view} onChanged={load} />}
 
       <MembersCard view={view} meId={me.user.id} onChanged={load} />
 
@@ -134,14 +134,13 @@ function RoleBadge({ role, compact = false }: { role: LeagueRole; compact?: bool
   );
 }
 
-/** Which activities count in this league. Commissioners can edit; everyone else sees the rules. */
+/** Which activities count in this league. Only shown to commissioners and co-commissioners. */
 function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => Promise<void> }) {
   const [counted, setCounted] = useState<Set<ActivityType>>(
     () => new Set(view.activities.filter((a) => a.counted).map((a) => a.type)),
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const editable = view.league.canManage;
 
   // Pick up changes made by another commissioner.
   useEffect(() => {
@@ -171,9 +170,7 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
     <section className="card">
       <h2>Scoring</h2>
       <p className="muted small">
-        {editable
-          ? "Choose which activities count in this league. Changes apply to this week's scores right away."
-          : "Activities that count in this league. Commissioners choose these."}
+        Choose which activities count in this league. Changes apply to this week's scores right away.
       </p>
       {ACTIVITY_GROUPS.map((g) => (
         <div key={g.group} className={`activity-group ${g.group}`}>
@@ -184,11 +181,11 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
               const last = on && counted.size === 1;
               return (
                 <li key={a.type}>
-                  <label className={`rule-row ${editable ? "editable" : ""} ${on ? "" : "off"}`}>
+                  <label className={`rule-row editable ${on ? "" : "off"}`}>
                     <input
                       type="checkbox"
                       checked={on}
-                      disabled={!editable || saving || last}
+                      disabled={saving || last}
                       title={last ? "A league needs at least one activity" : undefined}
                       onChange={() => toggle(a.type)}
                     />
@@ -209,7 +206,7 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
   );
 }
 
-/** League members and their roles. Commissioners can promote or demote co-commissioners. */
+/** League members and their roles. Only the commissioner can promote or demote co-commissioners. */
 function MembersCard({ view, meId, onChanged }: { view: LeagueView; meId: string; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -233,8 +230,8 @@ function MembersCard({ view, meId, onChanged }: { view: LeagueView; meId: string
   return (
     <section className="card">
       <h2>Members</h2>
-      {view.league.canManage && (
-        <p className="muted small">Co-commissioners can change scoring and manage other co-commissioners.</p>
+      {view.league.myRole === "commissioner" && (
+        <p className="muted small">Co-commissioners can change scoring. Only you can add or remove them.</p>
       )}
       <ul className="member-list">
         {members.map((m) => (
@@ -242,7 +239,7 @@ function MembersCard({ view, meId, onChanged }: { view: LeagueView; meId: string
             <Avatar name={m.name} picture={m.picture} size={30} />
             <span className="player-name">{m.name}{m.userId === meId && <em> (you)</em>}</span>
             <RoleBadge role={m.role} />
-            {view.league.canManage && m.role !== "commissioner" && (
+            {view.league.myRole === "commissioner" && m.role !== "commissioner" && (
               <button
                 className="btn btn-ghost btn-small"
                 disabled={busy !== null}

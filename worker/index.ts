@@ -464,13 +464,13 @@ api.put("/leagues/:id/activities", async (c) => {
   return c.json({ ok: true });
 });
 
-// Promote a member to co-commissioner, or demote one. The commissioner can't be changed here.
+// Promote a member to co-commissioner, or demote one. Only the commissioner can do this.
 api.put("/leagues/:id/members/:memberId", async (c) => {
   const userId = c.get("userId");
   const leagueId = c.req.param("id");
   const memberId = c.req.param("memberId");
-  if (!canManage(await roleIn(c.env, leagueId, userId))) {
-    return c.json({ error: "Only commissioners can change roles." }, 403);
+  if ((await roleIn(c.env, leagueId, userId)) !== "commissioner") {
+    return c.json({ error: "Only the commissioner can change roles." }, 403);
   }
   const body = await readJson<{ role: string }>(c);
   if (body.role !== "co" && body.role !== "member") return c.json({ error: "Invalid role" }, 400);

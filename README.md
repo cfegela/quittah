@@ -73,7 +73,7 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 
 ## League rules and commissioners
 
-- The player who creates a league is its **commissioner**. They can promote members to **co-commissioner**. Co-commissioners can change scoring and add or remove other co-commissioners, but can't demote the commissioner. If the commissioner leaves or deletes their account, a co-commissioner takes over, or else the longest-standing member.
+- The player who creates a league is its **commissioner**. They can promote members to **co-commissioner**. Co-commissioners can change scoring, but only the commissioner can add or remove co-commissioners. If the commissioner leaves or deletes their account, a co-commissioner takes over, or else the longest-standing member.
 - Commissioners choose which activities count in their league on the league page. Leaderboards score each player under that league's rules. The Home page's "This week" score always counts every activity, and the league list shows your score in each league.
 - Rule changes are stored in `league_rule_changes` (what's turned **off**, so new activities count by default). This week always uses the current rules. Last week's result uses the rules in effect when that week ended in the player's timezone (`shared/leagueRules.ts`).
 
