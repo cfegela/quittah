@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ACTIVITIES, ACTIVITY_GROUPS, type ActivityType } from "../../shared/rules";
 import { api, ApiError, type LeagueRole, type LeagueView, type Me } from "../api";
-import { Avatar } from "../App";
 import { addDays, sundaysBetween } from "../../shared/week";
 import {
   CATEGORY_CHOICES,
@@ -116,7 +115,7 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
         <ol className="leaderboard">
           {view.standings.map((s, i) => (
             <li key={s.userId} className={`lb-row ${s.userId === me.user.id ? "me" : ""} rank-${ranks[i]}`}>
-              <span className="rank">{medal(ranks[i])}</span>
+              <span className="rank">{ranks[i]}</span>
               <span className="player-name"><FitName name={s.name} /></span>
               <span className={`num score ${s.score < 0 ? "neg" : ""}`}>{s.score.toLocaleString()}</span>
             </li>
@@ -526,6 +525,7 @@ function CustomActivityModal({
 function MembersCard({ view, onChanged }: { view: LeagueView; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const isCommissioner = view.league.myRole === "commissioner";
   const members = [...view.standings].sort(
     (a, b) => roleOrder(a.role) - roleOrder(b.role) || a.name.localeCompare(b.name),
   );
@@ -546,25 +546,42 @@ function MembersCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
   return (
     <section className="card">
       <h2>Members</h2>
-      {view.league.myRole === "commissioner" && (
-        <p className="muted small">Co-commissioners can change scoring. Only you can add or remove them.</p>
+      {isCommissioner && (
+        <p className="muted small">Co-commissioners can change scoring. Tap + to add one, × to remove one.</p>
       )}
       <ul className="member-list">
         {members.map((m) => (
           <li key={m.userId} className="member-row">
-            <span className="member-avatar"><Avatar name={m.name} picture={m.picture} size={30} /></span>
             <span className="player-name"><FitName name={m.name} /></span>
-            <span className="player-meta">
-              <RoleBadge role={m.role} />
-            </span>
-            {view.league.myRole === "commissioner" && m.role !== "commissioner" && (
-              <button
-                className="btn btn-ghost btn-small"
-                disabled={busy !== null}
-                onClick={() => setRole(m.userId, m.role === "co" ? "member" : "co")}
-              >
-                {busy === m.userId ? "…" : m.role === "co" ? "Remove co-commish" : "Make co-commish"}
-              </button>
+            {m.role === "commissioner" ? (
+              <RoleBadge role="commissioner" />
+            ) : m.role === "co" ? (
+              <span className="role-badge co" title="Co-commissioner">
+                Co-commish
+                {isCommissioner && (
+                  <button
+                    className="badge-x"
+                    aria-label={`Remove ${m.name} as co-commissioner`}
+                    title="Remove co-commish status"
+                    disabled={busy !== null}
+                    onClick={() => setRole(m.userId, "member")}
+                  >
+                    {busy === m.userId ? "…" : "×"}
+                  </button>
+                )}
+              </span>
+            ) : (
+              isCommissioner && (
+                <button
+                  className="role-add"
+                  aria-label={`Make ${m.name} a co-commissioner`}
+                  title="Make co-commish"
+                  disabled={busy !== null}
+                  onClick={() => setRole(m.userId, "co")}
+                >
+                  {busy === m.userId ? "…" : "+ Co-commish"}
+                </button>
+              )
             )}
           </li>
         ))}
@@ -582,10 +599,6 @@ function roleOrder(role: LeagueRole): number {
 function rankStandings(scores: number[]): number[] {
   let rank = 0;
   return scores.map((s, i) => (i > 0 && scores[i - 1] === s ? rank : (rank = i + 1)));
-}
-
-function medal(rank: number): string {
-  return rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : String(rank);
 }
 
 /** Opens the league's WebSocket and refetches whenever a member's score changes. */

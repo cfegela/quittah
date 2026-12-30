@@ -221,7 +221,6 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .player-name { font-weight: 700; min-width: 0; line-height: 1.25; }
 .fit-name { display: block; min-width: 0; white-space: nowrap; contain: inline-size; }
 .fit-name-text { display: inline-block; white-space: nowrap; }
-.player-meta { display: flex; align-items: center; gap: 8px; min-height: 1.2rem; min-width: 0; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .score { font-weight: 900; font-size: 1.1rem; color: var(--gold); }
 .score.neg { color: var(--bad); }
@@ -242,14 +241,23 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .rule-text { display: flex; flex-direction: column; min-width: 0; }
 .member-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .member-row {
-  display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; align-items: center;
-  grid-template-areas: "name name name" "avatar meta action"; padding: 8px 0; border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
+  padding: 12px 0; border-top: 1px solid var(--line);
 }
 .member-row:first-child { border-top: 0; }
-.member-avatar { grid-area: avatar; display: flex; }
-.member-row .player-name { grid-area: name; }
-.member-row .player-meta { grid-area: meta; }
-.member-row .btn { grid-area: action; }
+.role-badge.co { display: inline-flex; align-items: center; gap: 4px; }
+.badge-x {
+  font: inherit; font-size: 0.95rem; line-height: 1; padding: 0 0 0 2px; margin: -2px -3px -2px 0; border: 0;
+  background: none; color: inherit; cursor: pointer; opacity: 0.8;
+}
+.badge-x:hover:not(:disabled) { opacity: 1; }
+.badge-x:disabled { cursor: default; opacity: 0.4; }
+.role-add {
+  flex: none; font: inherit; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 2px 8px; border-radius: 999px; border: 1px dashed var(--line); background: none; color: var(--muted); cursor: pointer;
+}
+.role-add:hover:not(:disabled) { color: var(--gold); border-color: rgba(255, 197, 61, 0.5); }
+.role-add:disabled { cursor: default; opacity: 0.5; }
 .btn-small { padding: 6px 12px; font-size: 0.8rem; }
 .league-meta { display: flex; align-items: center; gap: 12px; flex: none; }
 .league-score { font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
