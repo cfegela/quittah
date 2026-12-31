@@ -268,13 +268,6 @@ function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: strin
   return (
     <section className="card">
       <h2>Season</h2>
-      <p className="muted small">
-        {running
-          ? `Running ${formatRange(season.start, season.end)}${season.keepsScores ? " with all-time totals" : ""}. It ends at midnight in each player's timezone, then the standings freeze.`
-          : season
-            ? "The last season is over and its final standings are showing. Start the next one when you're ready."
-            : "Start a season to set an end date for the leaderboard, up to 3 months out. Until then, it shows all-time totals."}
-      </p>
       <form className="season-form" onSubmit={save}>
         <label className="season-field">
           <span className="small muted">{running ? "Season ends Sunday" : "Ends Sunday"}</span>
