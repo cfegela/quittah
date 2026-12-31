@@ -6,12 +6,22 @@ const LABELS: Record<CustomCategory, string> = {
   positive: "Do more",
 };
 
-/** The icon for a custom activity: a red, yellow, or green flag for its type. */
+/** The icon for a custom activity: a line-art flag, red, yellow or green for its type, in the built-in icons' style. */
 export function Flag({ category }: { category: CustomCategory }) {
   return (
-    <svg className={`flag ${category}`} viewBox="0 0 24 24" role="img" aria-label={`${LABELS[category]} flag`}>
-      <rect x="4" y="2.5" width="2" height="19" rx="1" fill="#c9c3df" />
-      <path d="M6.5 3.5h11.2c.9 0 1.3 1 .8 1.7L16 9l2.5 3.8c.5.7.1 1.7-.8 1.7H6.5z" fill="currentColor" />
+    <svg
+      className={`flag activity-icon ${category}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      role="img"
+      aria-label={`${LABELS[category]} flag`}
+    >
+      <path d="M5 21V3.5" />
+      <path d="M5 4h12.5l-2.5 4.5 2.5 4.5H5" />
     </svg>
   );
 }

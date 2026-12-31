@@ -198,7 +198,6 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .activity-group.moderation .activity-tile { background: rgba(255, 197, 61, 0.14); }
 .activity-group.negative .activity-tile { background: rgba(255, 122, 122, 0.14); }
 .activity-group.custom .activity-tile { background: rgba(185, 166, 255, 0.14); }
-.activity-tile .flag { width: 24px; height: 24px; }
 .activity-icon { display: block; width: 22px; height: 22px; }
 .activity-group.positive .activity-tile { color: var(--good); }
 .activity-group.moderation .activity-tile { color: var(--gold); }
@@ -414,7 +413,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .preview { font-size: 0.9rem; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
 
-.flag { width: 1.6em; height: 1.6em; display: block; }
-.flag.negative { color: #ff5c5c; }
-.flag.moderation { color: #ffc53d; }
-.flag.positive { color: #5fd97a; }
+/* Custom activity flags take the same colors as the built-in groups' icons. */
+.flag.negative { color: #ff8f8f; }
+.flag.moderation { color: var(--gold); }
+.flag.positive { color: var(--good); }

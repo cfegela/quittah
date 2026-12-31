@@ -101,6 +101,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
             <li key={a.type} className={`rule-item ${a.group}`}><ActivityIcon type={a.type} /> <strong>{a.label}:</strong> {a.rule}</li>
           ))}
           <li className="rule-item extra"><ExtraIcon name="clock" /> You can log today or yesterday: each day stays open until midnight the next day.</li>
+          <li className="rule-item extra"><ExtraIcon name="once" /> Do not double dip activities.</li>
           <li className="rule-item extra"><ExtraIcon name="honor" /> It's all on the honor system.</li>
         </ul>
       </section>

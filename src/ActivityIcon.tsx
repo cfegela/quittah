@@ -85,6 +85,13 @@ const EXTRA = {
       <path d="M12 7v5l3 2" />
     </>
   ),
+  // "Do not double dip": a no-entry circle.
+  once: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M5.6 5.6l12.8 12.8" />
+    </>
+  ),
   honor: (
     <>
       <path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6z" />
