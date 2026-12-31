@@ -665,7 +665,6 @@ function MembersCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
               <RoleBadge role="commissioner" />
             ) : m.role === "co" ? (
               <span className="role-badge co" title="Co-commissioner">
-                Co-commish
                 {isCommissioner && (
                   <button
                     className="badge-x"
@@ -677,6 +676,7 @@ function MembersCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
                     {busy === m.userId ? "…" : "×"}
                   </button>
                 )}
+                Co-commish
               </span>
             ) : (
               isCommissioner && (

@@ -307,7 +307,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .member-row:first-child { border-top: 0; }
 .role-badge.co { display: inline-flex; align-items: center; gap: 4px; }
 .badge-x {
-  font: inherit; font-size: 0.95rem; line-height: 1; padding: 0 0 0 2px; margin: -2px -3px -2px 0; border: 0;
+  font: inherit; font-size: 0.95rem; line-height: 1; padding: 0 2px 0 0; margin: -2px 0 -2px -3px; border: 0;
   background: none; color: inherit; cursor: pointer; opacity: 0.8;
 }
 .badge-x:hover:not(:disabled) { opacity: 1; }
