@@ -297,16 +297,12 @@ function Leagues({ me }: { me: Me }) {
         <ul className="league-list">
           {me.leagues.map((l) => (
             <li key={l.id}>
-              <Link href={`/leagues/${l.id}`} className="league-row">
+              <div className="league-row">
                 <span className="league-name">{l.name}</span>
-                <span className="league-meta">
-                  <span className="league-score">
-                    {l.score.toLocaleString()}
-                    {l.seasonEnded && <span className="muted small"> final</span>}
-                  </span>
-                  <span className="muted">{l.memberCount} {l.memberCount === 1 ? "player" : "players"} →</span>
-                </span>
-              </Link>
+                <Link href={`/leagues/${l.id}`} className="btn btn-ghost btn-small league-manage">
+                  Manage
+                </Link>
+              </div>
             </li>
           ))}
         </ul>
