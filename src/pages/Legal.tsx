@@ -5,7 +5,7 @@ import { Link } from "../router";
 const OPERATOR = "Simplah Software";
 const OPERATOR_URL = "https://simplah.com";
 const CONTACT_EMAIL = "privacy@quittah.com";
-const EFFECTIVE_DATE = "December 30, 2026";
+const EFFECTIVE_DATE = "December 31, 2026";
 const MIN_AGE = 21;
 
 function Mail() {
@@ -84,8 +84,8 @@ export function PrivacyPage() {
           <strong>Leagues</strong>: the names of leagues you create and which leagues you belong to.
         </li>
         <li>
-          <strong>Reminder emails</strong>: whether reminders are on for you, and a record of which reminders we sent
-          and when, so you never get the same one twice.
+          <strong>Reminder and summary emails</strong>: whether reminders and weekly summaries are on for you, and a
+          record of which ones we sent and when, so you never get the same one twice.
         </li>
       </ul>
       <h3>Collected automatically</h3>
@@ -105,6 +105,12 @@ export function PrivacyPage() {
           still isn’t logged. Reminders are on by default, go only to players who’ve been active in the
           last two weeks, and never include what you logged.
         </li>
+        <li>
+          To email you a weekly summary on Monday morning: a short recap of your last week, written by AI from your
+          activity counts and points. To write it, those counts and points (not your name, email address, or league
+          names) are processed by Cloudflare’s Workers AI service, which doesn’t keep them after writing the summary or use them to train AI models. Summaries are on
+          by default and go only to players who logged at least one day that week.
+        </li>
         <li>To keep the service secure, prevent abuse, and fix problems.</li>
       </ul>
       <p>We don’t use your information for advertising, and we don’t sell or rent it to anyone.</p>
@@ -120,8 +126,8 @@ export function PrivacyPage() {
           before joining.
         </li>
         <li>
-          <strong>Service providers</strong> that run the service for us: Cloudflare (hosting, database, network, and
-          email delivery) and Google (sign-in). They process data on our behalf under their own security and privacy commitments.
+          <strong>Service providers</strong> that run the service for us: Cloudflare (hosting, database, network, email
+          delivery, and the AI that writes weekly summaries) and Google (sign-in). They process data on our behalf under their own security and privacy commitments.
         </li>
         <li>
           <strong>Legal requirements</strong>: we may disclose information if required by law, or to protect the
@@ -179,7 +185,8 @@ export function PrivacyPage() {
           <strong>Leave a league</strong> at any time. Your scores leave with you.
         </li>
         <li>
-          <strong>Turn off reminder emails</strong> in Settings, or with the link at the bottom of any reminder.
+          <strong>Turn off reminder or weekly summary emails</strong> in Settings, or with the link at the bottom of any
+          of those emails.
         </li>
         <li>
           <strong>Access or correct</strong> your information, or ask a privacy question, by emailing <Mail />.

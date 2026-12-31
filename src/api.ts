@@ -12,6 +12,7 @@ export interface Me {
     email: string;
     timezone: string | null;
     remindersEnabled: boolean;
+    weeklySummaryEnabled: boolean;
   };
   today: string;
   yesterdayOpen: boolean;
@@ -95,6 +96,9 @@ export const api = {
   deleteAccount: () => request<{ ok: true }>("DELETE", "/me"),
   setTimezone: (timezone: string) => request<Me>("PUT", "/me", { timezone }),
   setReminders: (reminders: boolean) => request<Me>("PUT", "/me", { reminders }),
+  setWeeklySummary: (weeklySummary: boolean) => request<Me>("PUT", "/me", { weeklySummary }),
+  /** Emails you last week's summary now. */
+  sendWeeklySummary: () => request<{ ok: true; sentTo: string; usedAi: boolean }>("POST", "/me/weekly-summary"),
   setDisplayName: (displayName: string | null) => request<Me>("PUT", "/me", { displayName }),
   addEntry: (date: string, type: string) => request<Me>("POST", "/entries", { date, type }),
   removeEntry: (date: string, type: string) => request<Me>("POST", "/entries/remove", { date, type }),

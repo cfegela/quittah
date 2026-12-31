@@ -194,9 +194,13 @@ button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:12px 22
 <body><div class="c">${body}</div></body></html>`;
 }
 
-async function unsubscribe(env: Env, token: string | undefined): Promise<boolean> {
+async function unsubscribe(
+  env: Env,
+  token: string | undefined,
+  column: "reminders_enabled" | "weekly_summary_enabled" = "reminders_enabled",
+): Promise<boolean> {
   if (!token || !/^[0-9a-f]{32}$/.test(token)) return false;
-  const res = await env.DB.prepare("UPDATE users SET reminders_enabled = 0 WHERE unsubscribe_token = ?").bind(token).run();
+  const res = await env.DB.prepare(`UPDATE users SET ${column} = 0 WHERE unsubscribe_token = ?`).bind(token).run();
   return res.meta.changes > 0;
 }
 
@@ -221,6 +225,30 @@ emailRoutes.post("/unsubscribe", async (c) => {
     page(
       "Reminders off",
       `<h1>Reminders are off</h1><p>You won’t get any more reminder emails. Changed your mind? Turn them back on in <a href="/settings">Settings</a>.</p>`,
+    ),
+  );
+});
+
+// The weekly summary has its own link, so turning it off leaves daily reminders alone (and the other way round).
+emailRoutes.get("/unsubscribe-summary", (c) => {
+  const token = c.req.query("t") ?? "";
+  if (!/^[0-9a-f]{32}$/.test(token)) return c.html(page("Link not valid", "<h1>Link not valid</h1><p>This unsubscribe link is incomplete.</p>"), 400);
+  return c.html(
+    page(
+      "Turn off weekly summaries",
+      `<h1>Turn off weekly summaries?</h1><p>You’ll stop getting the Monday recap of your week. You can turn it back on anytime in Settings.</p>
+       <form method="post" action="/email/unsubscribe-summary?t=${token}"><button type="submit">Turn off weekly summaries</button></form>`,
+    ),
+  );
+});
+
+emailRoutes.post("/unsubscribe-summary", async (c) => {
+  const ok = await unsubscribe(c.env, c.req.query("t"), "weekly_summary_enabled");
+  if (!ok) return c.html(page("Link not valid", "<h1>Link not valid</h1><p>We couldn’t find that subscription.</p>"), 404);
+  return c.html(
+    page(
+      "Weekly summaries off",
+      `<h1>Weekly summaries are off</h1><p>You won’t get any more Monday recaps. Changed your mind? Turn them back on in <a href="/settings">Settings</a>.</p>`,
     ),
   );
 });

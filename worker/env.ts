@@ -5,6 +5,8 @@ export interface Env {
   LEAGUE_ROOM: DurableObjectNamespace<LeagueRoom>;
   ASSETS: Fetcher;
   EMAIL: SendEmail;
+  /** Workers AI, for the weekly summary emails. */
+  AI: Ai;
   /** Hostname that all traffic is redirected to; empty in development. */
   CANONICAL_HOST: string;
   GOOGLE_CLIENT_ID: string;

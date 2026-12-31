@@ -92,6 +92,8 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
         </label>
       </section>
 
+      <WeeklySummaryCard me={me} setMe={setMe} />
+
       <section className="card">
         <h2>How Scoring Works</h2>
         <ul className="rules">
@@ -116,6 +118,57 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
 }
 
 /** Avatar, display name (editable) and email. */
+/** The Monday recap email: on/off, and a button to get last week's now. */
+function WeeklySummaryCard({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
+  const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function sendNow() {
+    setSending(true);
+    setStatus(null);
+    try {
+      const res = await api.sendWeeklySummary();
+      setStatus({ ok: true, text: `Sent to ${res.sentTo}.${res.usedAi ? "" : " (The AI was unavailable, so it's a plain recap.)"}` });
+    } catch (e) {
+      setStatus({ ok: false, text: e instanceof Error ? e.message : "Could not send the summary" });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Weekly Summary</h2>
+      <label className="toggle-row">
+        <span>
+          <span className="muted small">
+            Monday at 10am, an AI-written recap of your last week: your points, trends, and one idea for the week ahead.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          className="switch"
+          checked={me.user.weeklySummaryEnabled}
+          disabled={saving}
+          onChange={async (e) => {
+            setSaving(true);
+            try {
+              setMe(await api.setWeeklySummary(e.target.checked));
+            } finally {
+              setSaving(false);
+            }
+          }}
+        />
+      </label>
+      <button className="link-button add-custom" disabled={sending} onClick={sendNow}>
+        {sending ? "Writing your summary…" : "Send me last week’s summary now"}
+      </button>
+      {status && <p className={status.ok ? "small" : "error"}>{status.text}</p>}
+    </section>
+  );
+}
+
 function ProfileCard({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(me.user.name);

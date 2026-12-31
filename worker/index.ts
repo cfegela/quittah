@@ -19,7 +19,8 @@ import {
 import { authRoutes, clearSessionCookie, getSessionUserId } from "./auth";
 import { createLeague } from "./leagues";
 import type { AppEnv, Env } from "./env";
-import { emailRoutes, sendDueReminders } from "./reminders";
+import { emailRoutes, localClock, sendDueReminders } from "./reminders";
+import { aiSummary, dueWeeklySummary, fallbackSummary, summaryEmail, weekFacts, type WeekFacts } from "./summary";
 
 export { LeagueRoom } from "./leagueRoom";
 
@@ -28,6 +29,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 interface UserRow {
   id: string;
   reminders_enabled?: number;
+  weekly_summary_enabled?: number;
   /** Display name if set, else the Google name. */
   name: string;
   google_name?: string;
@@ -198,7 +200,7 @@ async function meState(env: Env, userId: string) {
   const [userRes, entriesRes, checkinsRes, leaguesRes, rulesRes, customRes] = await env.DB.batch([
     env.DB.prepare(
       `SELECT id, COALESCE(display_name, name) AS name, name AS google_name, display_name, email,
-              timezone, start_date, reminders_enabled
+              timezone, start_date, reminders_enabled, weekly_summary_enabled
        FROM users WHERE id = ?`,
     ).bind(userId),
     env.DB.prepare("SELECT user_id, date, type FROM entries WHERE user_id = ?").bind(userId),
@@ -240,6 +242,7 @@ async function meState(env: Env, userId: string) {
       email: user.email,
       timezone: user.timezone,
       remindersEnabled: user.reminders_enabled === 1,
+      weeklySummaryEnabled: user.weekly_summary_enabled === 1,
     },
     today: score.now.date,
     yesterdayOpen: user.start_date !== null && yesterday >= user.start_date && canLog(yesterday, score.now),
@@ -321,7 +324,7 @@ api.delete("/me", async (c) => {
 
 api.put("/me", async (c) => {
   const userId = c.get("userId");
-  const body = await readJson<{ timezone: string; reminders: boolean; displayName: string | null }>(c);
+  const body = await readJson<{ timezone: string; reminders: boolean; weeklySummary: boolean; displayName: string | null }>(c);
   if (body.displayName !== undefined) {
     // An empty name (or null) goes back to the name from Google.
     const name = typeof body.displayName === "string" ? body.displayName.replace(/\s+/g, " ").trim() : null;
@@ -346,6 +349,12 @@ api.put("/me", async (c) => {
     if (typeof body.reminders !== "boolean") return c.json({ error: "Invalid reminders setting" }, 400);
     await c.env.DB.prepare("UPDATE users SET reminders_enabled = ? WHERE id = ?")
       .bind(body.reminders ? 1 : 0, userId)
+      .run();
+  }
+  if (body.weeklySummary !== undefined) {
+    if (typeof body.weeklySummary !== "boolean") return c.json({ error: "Invalid weekly summary setting" }, 400);
+    await c.env.DB.prepare("UPDATE users SET weekly_summary_enabled = ? WHERE id = ?")
+      .bind(body.weeklySummary ? 1 : 0, userId)
       .run();
   }
   return c.json(await meState(c.env, userId));
@@ -517,41 +526,9 @@ api.get("/leagues/:id", async (c) => {
   const season = seasonOf(league);
 
   const at = new Date();
-  const [usersRes, entriesRes, checkinsRes, rulesRes, customRes] = await c.env.DB.batch([
-    c.env.DB.prepare(
-      `SELECT u.id, COALESCE(u.display_name, u.name) AS name, u.email, u.timezone, u.start_date, m.role
-       FROM league_members m JOIN users u ON u.id = m.user_id WHERE m.league_id = ?`,
-    ).bind(leagueId),
-    c.env.DB.prepare(
-      `SELECT e.user_id, e.date, e.type FROM entries e JOIN league_members m ON m.user_id = e.user_id
-       WHERE m.league_id = ?`,
-    ).bind(leagueId),
-    c.env.DB.prepare(
-      `SELECT ch.user_id, ch.date FROM checkins ch JOIN league_members m ON m.user_id = ch.user_id
-       WHERE m.league_id = ?`,
-    ).bind(leagueId),
-    c.env.DB.prepare("SELECT league_id, effective_at, disabled FROM league_rule_changes WHERE league_id = ?").bind(
-      leagueId,
-    ),
-    c.env.DB.prepare(`SELECT ${CUSTOM_COLUMNS} FROM league_activities a WHERE a.league_id = ? ORDER BY a.label`).bind(
-      leagueId,
-    ),
-  ]);
-  const custom = groupCustom(customRes.results as unknown as CustomRow[]).get(leagueId) ?? { all: [], active: [] };
-  const entries = entriesRes.results as unknown as EntryRow[];
-  const checkins = checkinsRes.results as unknown as CheckinRow[];
-  const rules = groupRules(rulesRes.results as unknown as RuleRow[]).get(leagueId) ?? [];
+  const { users, rules, custom, standings } = await leagueScores(c.env, league, at);
   const counted = countedAt(rules, at.getTime());
-  const users = usersRes.results as unknown as (UserRow & { role: string })[];
   const myToday = localNow(at, users.find((u) => u.id === userId)?.timezone ?? "UTC").date;
-  // Totals only: individual activities stay private.
-  const standings = users
-    .map((u) => {
-      const s = scorePlayer(u, entries, checkins, at, rules, scoringWindow(season), custom.all);
-      const role: LeagueRole = u.id === league.owner_id ? "commissioner" : u.role === "co" ? "co" : "member";
-      return { userId: u.id, name: u.name, role, score: s.total };
-    })
-    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 
   return c.json({
     league: {
@@ -572,6 +549,49 @@ api.get("/leagues/:id", async (c) => {
     standings,
   });
 });
+
+/** Every member's league score, best first. Totals only: individual activities stay private. */
+async function leagueScores(
+  env: Env,
+  league: LeagueSeasonRow & { id: string; owner_id: string },
+  at: Date,
+) {
+  const leagueId = league.id;
+  const [usersRes, entriesRes, checkinsRes, rulesRes, customRes] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT u.id, COALESCE(u.display_name, u.name) AS name, u.email, u.timezone, u.start_date, m.role
+       FROM league_members m JOIN users u ON u.id = m.user_id WHERE m.league_id = ?`,
+    ).bind(leagueId),
+    env.DB.prepare(
+      `SELECT e.user_id, e.date, e.type FROM entries e JOIN league_members m ON m.user_id = e.user_id
+       WHERE m.league_id = ?`,
+    ).bind(leagueId),
+    env.DB.prepare(
+      `SELECT ch.user_id, ch.date FROM checkins ch JOIN league_members m ON m.user_id = ch.user_id
+       WHERE m.league_id = ?`,
+    ).bind(leagueId),
+    env.DB.prepare("SELECT league_id, effective_at, disabled FROM league_rule_changes WHERE league_id = ?").bind(
+      leagueId,
+    ),
+    env.DB.prepare(`SELECT ${CUSTOM_COLUMNS} FROM league_activities a WHERE a.league_id = ? ORDER BY a.label`).bind(
+      leagueId,
+    ),
+  ]);
+  const custom = groupCustom(customRes.results as unknown as CustomRow[]).get(leagueId) ?? { all: [], active: [] };
+  const entries = entriesRes.results as unknown as EntryRow[];
+  const checkins = checkinsRes.results as unknown as CheckinRow[];
+  const rules = groupRules(rulesRes.results as unknown as RuleRow[]).get(leagueId) ?? [];
+  const users = usersRes.results as unknown as (UserRow & { role: string })[];
+  const season = seasonOf(league);
+  const standings = users
+    .map((u) => {
+      const s = scorePlayer(u, entries, checkins, at, rules, scoringWindow(season), custom.all);
+      const role: LeagueRole = u.id === league.owner_id ? "commissioner" : u.role === "co" ? "co" : "member";
+      return { userId: u.id, name: u.name, role, score: s.total };
+    })
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return { users, rules, custom, standings };
+}
 
 // The commissioner sets the season's end date, at most three months after the season's start. During a
 // season this moves the end date; with no season running (never started, or the last one ended) it starts
@@ -778,6 +798,133 @@ api.post("/invites/:code/join", async (c) => {
   return c.json({ id: league.id });
 });
 
+// ---- Weekly summary emails ----
+
+interface SummaryUser extends UserRow {
+  unsubscribe_token: string;
+}
+
+/** Same-rank ties: 100, 90, 90, 80 rank 1, 2, 2, 4. */
+function rankOf(scores: number[], score: number): number {
+  return scores.filter((s) => s > score).length + 1;
+}
+
+/** Last week's facts for one player, ready to write up. `weekStart` is the Monday that started it. */
+async function weeklyFacts(env: Env, user: SummaryUser, weekStart: string, at: Date): Promise<WeekFacts> {
+  const [entriesRes, checkinsRes, leaguesRes, customRes] = await env.DB.batch([
+    env.DB.prepare("SELECT user_id, date, type FROM entries WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("SELECT user_id, date FROM checkins WHERE user_id = ?").bind(user.id),
+    env.DB.prepare(
+      `SELECT l.id, l.name, l.owner_id, l.season_start, l.season_end, l.season_keeps_scores
+       FROM leagues l JOIN league_members m ON m.league_id = l.id WHERE m.user_id = ? ORDER BY m.joined_at`,
+    ).bind(user.id),
+    env.DB.prepare(
+      `SELECT ${CUSTOM_COLUMNS} FROM league_activities a
+       JOIN league_members m ON m.league_id = a.league_id WHERE m.user_id = ?`,
+    ).bind(user.id),
+  ]);
+  const entries = entriesRes.results as unknown as EntryRow[];
+  const checkins = checkinsRes.results as unknown as CheckinRow[];
+  const tz = user.timezone ?? "UTC";
+  const today = localNow(at, tz).date;
+  const data = {
+    startDate: user.start_date ?? today,
+    entries,
+    checkins: new Set(checkins.map((ch) => ch.date)),
+  };
+  const customLabels = new Map(
+    (customRes.results as unknown as CustomRow[]).map((r) => [customType(r.id), r.label] as const),
+  );
+  const leagues: WeekFacts["leagues"] = [];
+  for (const l of leaguesRes.results as unknown as (LeagueSeasonRow & { id: string; name: string; owner_id: string })[]) {
+    const { standings } = await leagueScores(env, l, at);
+    const mine = standings.find((s) => s.userId === user.id);
+    if (!mine || standings.length < 2) continue; // a rank in a league of one says nothing
+    leagues.push({ name: l.name, rank: rankOf(standings.map((s) => s.score), mine.score), of: standings.length });
+  }
+  return weekFacts({
+    data,
+    weekStart,
+    today,
+    customLabels,
+    runningTotal: scorePlayer(user, entries, checkins, at).total,
+    leagues,
+  });
+}
+
+/** Write and send one player's weekly summary. Falls back to a plain recap if the AI is unavailable. */
+async function sendWeeklySummary(env: Env, user: SummaryUser, weekStart: string, at: Date) {
+  const facts = await weeklyFacts(env, user, weekStart, at);
+  const written = await aiSummary(env, facts);
+  await env.EMAIL.send(summaryEmail(user, facts, written ?? fallbackSummary(facts)));
+  return { facts, usedAi: written !== null };
+}
+
+const SUMMARY_USER_COLUMNS =
+  "id, COALESCE(display_name, name) AS name, email, timezone, start_date, unsubscribe_token";
+
+/** Cron entry point: on Monday mornings, send last week's summary to each opted-in player who logged last week. */
+async function sendDueSummaries(env: Env, at = new Date()): Promise<void> {
+  const usersRes = await env.DB.prepare(
+    `SELECT ${SUMMARY_USER_COLUMNS} FROM users
+     WHERE weekly_summary_enabled = 1 AND timezone IS NOT NULL AND start_date IS NOT NULL AND unsubscribe_token IS NOT NULL`,
+  ).all<SummaryUser>();
+  let sent = 0;
+  let failed = 0;
+  for (const user of usersRes.results) {
+    const weekStart = dueWeeklySummary(localClock(at, user.timezone!));
+    if (!weekStart || addDays(weekStart, 6) < user.start_date!) continue;
+    // Only players who logged at least one day of the week get a recap of it.
+    const logged = await env.DB.prepare("SELECT 1 FROM checkins WHERE user_id = ? AND date BETWEEN ? AND ? LIMIT 1")
+      .bind(user.id, weekStart, addDays(weekStart, 6))
+      .first();
+    if (!logged) continue;
+    // Claim it first so overlapping cron runs can't double-send.
+    const claim = await env.DB.prepare(
+      "INSERT OR IGNORE INTO reminder_log (user_id, date, kind, sent_at) VALUES (?, ?, 'weekly', ?)",
+    )
+      .bind(user.id, weekStart, at.getTime())
+      .run();
+    if (claim.meta.changes === 0) continue;
+    try {
+      await sendWeeklySummary(env, user, weekStart, at);
+      sent++;
+    } catch (err) {
+      failed++;
+      console.error("weekly summary failed", { user: user.id, error: String(err) });
+      await env.DB.prepare("DELETE FROM reminder_log WHERE user_id = ? AND date = ? AND kind = 'weekly'")
+        .bind(user.id, weekStart)
+        .run();
+    }
+  }
+  if (sent || failed) console.log("weekly summaries", { sent, failed });
+}
+
+// Send yourself last week's summary now, to see what Monday's email looks like. At most once every 2 minutes.
+api.post("/me/weekly-summary", async (c) => {
+  const userId = c.get("userId");
+  const user = await c.env.DB.prepare(`SELECT ${SUMMARY_USER_COLUMNS} FROM users WHERE id = ?`)
+    .bind(userId)
+    .first<SummaryUser>();
+  if (!user) return c.json({ error: "Not signed in" }, 401);
+  if (!user.timezone || !user.unsubscribe_token) return c.json({ error: "Set your timezone first" }, 409);
+  const at = new Date();
+  const recent = await c.env.DB.prepare(
+    "SELECT MAX(sent_at) AS last FROM reminder_log WHERE user_id = ? AND kind = 'weekly-test'",
+  )
+    .bind(userId)
+    .first<{ last: number | null }>();
+  if (recent?.last && at.getTime() - recent.last < 2 * 60 * 1000) {
+    return c.json({ error: "A summary was just sent. Try again in a couple of minutes." }, 429);
+  }
+  await c.env.DB.prepare("INSERT INTO reminder_log (user_id, date, kind, sent_at) VALUES (?, ?, 'weekly-test', ?)")
+    .bind(userId, String(at.getTime()), at.getTime())
+    .run();
+  const lastWeek = addDays(weekStart(localNow(at, user.timezone).date), -7);
+  const { usedAi } = await sendWeeklySummary(c.env, user, lastWeek, at);
+  return c.json({ ok: true, sentTo: user.email, usedAi });
+});
+
 app.route("/api", api);
 
 // Everything else is the SPA and its static files.
@@ -792,5 +939,6 @@ export default {
   fetch: app.fetch,
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(sendDueReminders(env));
+    ctx.waitUntil(sendDueSummaries(env));
   },
 } satisfies ExportedHandler<Env>;

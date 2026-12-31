@@ -27,6 +27,9 @@ export default defineConfig((ctx) => ({
 			// Every other hostname redirects here; Google sign-in is registered for this origin only.
 			CANONICAL_HOST: bindings.text(ctx.mode === "development" ? "" : "quittah.com"),
 			DB: bindings.d1({ name: "quittah", id: D1_DATABASE_ID }),
+			// Workers AI writes the Monday weekly summary emails. It always runs remotely, so unit tests (which never
+			// call it) leave it out rather than hold a remote session open.
+			...(ctx.mode === "test" ? {} : { AI: bindings.ai({ dev: { remote: true } }) }),
 			LEAGUE_ROOM: bindings.durableObject({ worker: "quittah", exportName: "LeagueRoom" }),
 			GOOGLE_CLIENT_ID: bindings.secret(),
 			GOOGLE_CLIENT_SECRET: bindings.secret(),
