@@ -260,6 +260,8 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .league-name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .league-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.league-name-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.league-name-edit { flex: 1; min-width: 0; }
 .live { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .live.on { color: var(--good); }

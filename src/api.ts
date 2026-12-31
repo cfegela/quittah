@@ -111,6 +111,8 @@ export const api = {
       "DELETE",
       `/leagues/${encodeURIComponent(id)}/custom-activities/${encodeURIComponent(activityId)}`,
     ),
+  renameLeague: (id: string, name: string) =>
+    request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/name`, { name }),
   setSeason: (id: string, end: string, keepScores = false) =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/season`, { end, keepScores }),
   setMemberRole: (id: string, memberId: string, role: "co" | "member") =>

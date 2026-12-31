@@ -91,7 +91,7 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
       <Link href="/" className="back">← Home</Link>
       <section className="card">
         <div className="league-head">
-          <h1>{view.league.name}</h1>
+          <LeagueName view={view} onChanged={load} />
           <span className={`live ${live ? "on" : ""}`} title={live ? "Updating live" : "Reconnecting…"}>
             <span className="dot" /> {live ? "Live" : "Offline"}
           </span>
@@ -153,6 +153,77 @@ function RoleBadge({ role }: { role: LeagueRole }) {
     <span className={`role-badge ${role}`} title={title}>
       {role === "commissioner" ? "Commish" : "Co-commish"}
     </span>
+  );
+}
+
+/** The league's name, with an inline rename for commissioners and co-commissioners, like editing your own name. */
+function LeagueName({ view, onChanged }: { view: LeagueView; onChanged: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(view.league.name);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function cancel() {
+    setEditing(false);
+    setName(view.league.name);
+    setError(null);
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === view.league.name) return cancel();
+    setSaving(true);
+    setError(null);
+    try {
+      await api.renameLeague(view.league.id, trimmed);
+      await onChanged();
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not rename the league");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (editing) {
+    return (
+      <div className="league-name-edit">
+        <form className="name-form" onSubmit={submit}>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={60}
+            autoFocus
+            aria-label="League name"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") cancel();
+            }}
+          />
+          <button className="btn btn-small" disabled={saving}>Save</button>
+          <button type="button" className="btn btn-ghost btn-small" onClick={cancel}>
+            Cancel
+          </button>
+        </form>
+        {error && <p className="error">{error}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="league-name-row">
+      <h1>{view.league.name}</h1>
+      {view.league.canManage && (
+        <button
+          className="link-button"
+          onClick={() => {
+            setName(view.league.name);
+            setEditing(true);
+          }}
+        >
+          Edit name
+        </button>
+      )}
+    </div>
   );
 }
 

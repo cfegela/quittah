@@ -1,15 +1,11 @@
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { AppEnv, Env } from "./env";
+import { createLeague, DEFAULT_LEAGUE_NAME, randomToken } from "./leagues";
 
 const SESSION_COOKIE = "quittah_session";
 const STATE_COOKIE = "quittah_oauth";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
-
-export function randomToken(bytes = 32): string {
-  const buf = crypto.getRandomValues(new Uint8Array(bytes));
-  return btoa(String.fromCharCode(...buf)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -58,14 +54,17 @@ async function upsertUser(
   env: Env,
   profile: { sub: string; email: string; name: string },
 ): Promise<string> {
+  const id = crypto.randomUUID();
   const row = await env.DB.prepare(
     `INSERT INTO users (id, google_sub, email, name, created_at, unsubscribe_token)
      VALUES (?, ?, ?, ?, ?, lower(hex(randomblob(16))))
      ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name
      RETURNING id`,
   )
-    .bind(crypto.randomUUID(), profile.sub, profile.email, profile.name, Date.now())
+    .bind(id, profile.sub, profile.email, profile.name, Date.now())
     .first<{ id: string }>();
+  // A brand-new player (the insert kept our id) starts as commissioner of their own Default league.
+  if (row!.id === id) await createLeague(env, id, DEFAULT_LEAGUE_NAME);
   return row!.id;
 }
 

@@ -16,7 +16,8 @@ import {
   type LocalNow,
   type WeekSummary,
 } from "../shared/week";
-import { authRoutes, clearSessionCookie, getSessionUserId, randomToken } from "./auth";
+import { authRoutes, clearSessionCookie, getSessionUserId } from "./auth";
+import { createLeague } from "./leagues";
 import type { AppEnv, Env } from "./env";
 import { emailRoutes, sendDueReminders } from "./reminders";
 
@@ -479,23 +480,22 @@ api.post("/leagues", async (c) => {
   const body = await readJson<{ name: string }>(c);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   if (name.length < 1 || name.length > 60) return c.json({ error: "League name must be 1–60 characters" }, 400);
-  const id = crypto.randomUUID();
-  const now = Date.now();
-  await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO leagues (id, name, owner_id, invite_code, created_at) VALUES (?, ?, ?, ?, ?)").bind(
-      id,
-      name,
-      userId,
-      randomToken(9),
-      now,
-    ),
-    c.env.DB.prepare("INSERT INTO league_members (league_id, user_id, joined_at) VALUES (?, ?, ?)").bind(
-      id,
-      userId,
-      now,
-    ),
-  ]);
-  return c.json({ id });
+  return c.json({ id: await createLeague(c.env, userId, name) });
+});
+
+// Commissioners and co-commissioners can rename the league.
+api.put("/leagues/:id/name", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  if (!canManage(await roleIn(c.env, leagueId, userId))) {
+    return c.json({ error: "Only the commissioner or a co-commissioner can rename the league." }, 403);
+  }
+  const body = await readJson<{ name: string }>(c);
+  const name = typeof body.name === "string" ? body.name.replace(/\s+/g, " ").trim() : "";
+  if (name.length < 1 || name.length > 60) return c.json({ error: "League name must be 1–60 characters" }, 400);
+  await c.env.DB.prepare("UPDATE leagues SET name = ? WHERE id = ?").bind(name, leagueId).run();
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  return c.json({ ok: true });
 });
 
 api.get("/leagues/:id", async (c) => {
