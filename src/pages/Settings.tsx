@@ -50,7 +50,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
     <div className="stack">
       <Link href="/" className="back">← Home</Link>
       <ProfileCard me={me} setMe={setMe} />
-      <button className="btn btn-ghost" onClick={signOut}>Sign out</button>
+      <button className="btn btn-ghost" onClick={signOut}>Sign Out</button>
 
       <section className="card">
         <h2>Timezone</h2>
