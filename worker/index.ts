@@ -217,6 +217,18 @@ api.use("*", async (c, next) => {
   const userId = await getSessionUserId(c);
   if (!userId) return c.json({ error: "Not signed in" }, 401);
   c.set("userId", userId);
+  if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+    if (!(await c.env.WRITE_LIMITER.limit({ key: userId })).success) {
+      return c.json({ error: "Too many changes at once. Wait a moment and try again." }, 429);
+    }
+    // Creating things gets a tighter limit than logging.
+    const p = new URL(c.req.url).pathname;
+    const creates =
+      (c.req.method === "POST" && (p === "/api/leagues" || /\/custom-activities$/.test(p) || /^\/api\/invites\/[^/]+\/join$/.test(p)));
+    if (creates && !(await c.env.CREATE_LIMITER.limit({ key: userId })).success) {
+      return c.json({ error: "You're creating things too quickly. Wait a minute and try again." }, 429);
+    }
+  }
   await next();
 });
 
@@ -299,6 +311,8 @@ async function meState(env: Env, userId: string) {
           // Custom activities you can log for this league, and which of them it has turned off.
           customActivities: c?.active ?? [],
           customOff: [...customOffAt(rules.get(l.id) ?? [], at.getTime())],
+          // Deleted ones: Home shows them only on a day they were logged, so the entry can still be undone.
+          customDeleted: (c?.all ?? []).filter((a) => !(c?.active ?? []).some((x) => x.id === a.id)),
         };
       },
     ),
@@ -475,7 +489,9 @@ api.post("/entries", async (c) => {
 api.post("/entries/remove", async (c) => {
   const userId = c.get("userId");
   const body = await readJson<{ date: string; type: string }>(c);
-  if (!(await loggableActivity(c.env, userId, body.type)) || typeof body.type !== "string") {
+  // Removing only ever touches the player's own entries, so any activity type will do, including a custom
+  // activity a commissioner has since deleted.
+  if (typeof body.type !== "string" || !(isActivityType(body.type) || customIdOf(body.type))) {
     return c.json({ error: "Unknown activity" }, 400);
   }
   const date = await checkLoggable(c, body.date);

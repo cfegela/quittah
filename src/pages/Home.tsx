@@ -114,10 +114,12 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
         {me.leagues
           .map((l) => ({
             ...l,
-            // Custom activities the league counts, plus any already logged on this day so they can be undone.
-            customActivities: l.customActivities.filter(
-              (a) => !l.customOff.includes(a.type) || (day.counts[a.type] ?? 0) > 0,
-            ),
+            // Custom activities the league counts, plus any already logged on this day so they can be undone
+            // (even ones the league has since turned off or deleted).
+            customActivities: [
+              ...l.customActivities.filter((a) => !l.customOff.includes(a.type) || (day.counts[a.type] ?? 0) > 0),
+              ...l.customDeleted.filter((a) => (day.counts[a.type] ?? 0) > 0),
+            ],
           }))
           .filter((l) => l.customActivities.length > 0)
           .map((l) => (
@@ -131,6 +133,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
               <ul className="activities" id={`league-${l.id}`} hidden={collapsed.has(`league:${l.id}`)}>
                 {l.customActivities.map((a) => {
                   const count = day.counts[a.type] ?? 0;
+                  const deleted = l.customDeleted.some((d) => d.id === a.id);
                   return (
                     <ActivityRow
                       key={a.id}
@@ -142,6 +145,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
                       count={count}
                       next={customPoints(a, count + 1) - customPoints(a, count)}
                       busy={busy}
+                      addDisabledReason={deleted ? "This activity was deleted" : undefined}
                       onAdd={() => run(() => api.addEntry(date, a.type))}
                       onRemove={() => run(() => api.removeEntry(date, a.type))}
                     />
@@ -178,6 +182,8 @@ function ActivityRow(props: {
   /** Points the next entry would add (negative if it costs points). */
   next: number;
   busy: boolean;
+  /** Set when more can't be logged for a reason other than the daily limit, e.g. the activity was deleted. */
+  addDisabledReason?: string;
   onAdd: () => void;
   onRemove: () => void;
 }) {
@@ -201,8 +207,8 @@ function ActivityRow(props: {
         <button
           className={`round add ${next < 0 ? "costs" : "earns"}`}
           aria-label={`Log one ${unit} (${formatPoints(next)})`}
-          title={atMax ? "Daily limit reached" : `${formatPoints(next)} points`}
-          disabled={busy || atMax}
+          title={props.addDisabledReason ?? (atMax ? "Daily limit reached" : `${formatPoints(next)} points`)}
+          disabled={busy || atMax || props.addDisabledReason !== undefined}
           onClick={props.onAdd}
         >
           +

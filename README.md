@@ -120,6 +120,13 @@ On Monday between 10am and 12:30pm in each player's timezone, the same cron send
 - Settings also has "Send me last week's summary now", which emails the signed-in player their summary right away (at most once every 2 minutes), for previewing it.
 - The AI binding always runs remotely, also in local development (it uses your Cloudflare account). Unit tests leave it out.
 
+## Security
+
+- Every response carries `X-Frame-Options: DENY`, `nosniff`, a `Referrer-Policy` and a `Permissions-Policy`; production adds a Content-Security-Policy (only the site's own scripts, fonts and images; `frame-ancestors 'none'`) and HSTS. Cloudflare Web Analytics is off for the zone, which the CSP would block anyway.
+- Rate limits (Workers rate-limit bindings): sign-in 20 a minute per IP; API writes 120 a minute per player; creating leagues or custom activities and joining leagues 10 a minute per player. Weekly summary previews: 3 a day.
+- A player can change their timezone once a week (after the first time), so a switch can't reopen closed days.
+- The cron deletes expired sessions and any past their 2am sign-out.
+
 ## Domains
 
 Production is served at **https://quittah.com**. `www.quittah.com` and `quittah.cfegela.workers.dev` answer too, but the Worker 301-redirects them to `https://quittah.com`, the only origin registered with Google sign-in. The hostname is set with `CANONICAL_HOST` and `domains` in `cloudflare.config.ts`.

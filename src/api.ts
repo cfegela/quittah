@@ -32,6 +32,8 @@ export interface Me {
     customActivities: CustomActivity[];
     /** Custom activity types this league has turned off. */
     customOff: string[];
+    /** Custom activities the league has deleted; shown only on a day one was logged, so it can be undone. */
+    customDeleted: CustomActivity[];
   }[];
 }
 

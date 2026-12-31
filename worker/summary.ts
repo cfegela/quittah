@@ -208,6 +208,12 @@ function ordinal(n: number): string {
   return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
 }
 
+/** League names can be up to 60 characters; keep the stats table's label column short. */
+export function shortName(name: string, max = 28): string {
+  const chars = [...name];
+  return chars.length <= max ? name : `${chars.slice(0, max - 1).join("").trimEnd()}…`;
+}
+
 function formatRange(from: string, to: string): string {
   const fmt = (d: string) =>
     new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -230,7 +236,7 @@ export function summaryEmail(
     ...(facts.previousPoints !== null ? ([["Week before", signed(facts.previousPoints)]] as [string, string][]) : []),
     ["Days logged", `${facts.daysLogged} of 7`],
     ["Running total", facts.runningTotal.toLocaleString("en-US")],
-    ...facts.leagues.map((l): [string, string] => [l.name, `${ordinal(l.rank)} of ${l.of}`]),
+    ...facts.leagues.map((l): [string, string] => [shortName(l.name), `${ordinal(l.rank)} of ${l.of}`]),
   ];
 
   const text = `Hi ${first},
@@ -249,7 +255,7 @@ Turn off weekly summaries: ${unsubscribe}`;
   const statRows = stats
     .map(
       ([k, v]) =>
-        `<tr><td style="padding:6px 0;color:#b3abcf;font-size:14px">${escapeHtml(k)}</td><td align="right" style="padding:6px 0;font-weight:800;font-size:14px;color:#fbf1dc">${escapeHtml(v)}</td></tr>`,
+        `<tr><td style="padding:6px 12px 6px 0;color:#b3abcf;font-size:14px;word-break:break-word">${escapeHtml(k)}</td><td align="right" style="padding:6px 0;font-weight:800;font-size:14px;color:#fbf1dc;white-space:nowrap">${escapeHtml(v)}</td></tr>`,
     )
     .join("");
   const html = `<!doctype html>

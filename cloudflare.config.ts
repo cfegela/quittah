@@ -31,6 +31,13 @@ export default defineConfig((ctx) => ({
 			// call it) leave it out rather than hold a remote session open.
 			...(ctx.mode === "test" ? {} : { AI: bindings.ai({ dev: { remote: true } }) }),
 			LEAGUE_ROOM: bindings.durableObject({ worker: "quittah", exportName: "LeagueRoom" }),
+			// Rate limits (namespace ids are unique within the Cloudflare account).
+			// Sign-in, per IP address.
+			AUTH_LIMITER: bindings.rateLimit({ namespace: "7101", simple: { limit: 20, period: 60 } }),
+			// Any API write, per player: well above fast tapping on the + buttons.
+			WRITE_LIMITER: bindings.rateLimit({ namespace: "7102", simple: { limit: 120, period: 60 } }),
+			// Creating leagues and custom activities and joining leagues, per player.
+			CREATE_LIMITER: bindings.rateLimit({ namespace: "7103", simple: { limit: 10, period: 60 } }),
 			GOOGLE_CLIENT_ID: bindings.secret(),
 			GOOGLE_CLIENT_SECRET: bindings.secret(),
 			// Enables the /auth/dev sign-in shortcut (also restricted to localhost). Never on in production.

@@ -110,6 +110,15 @@ function decodeJwtPayload(jwt: string): Record<string, unknown> {
 
 export const authRoutes = new Hono<AppEnv>();
 
+// Sign-in is limited per IP address, so the login and callback endpoints can't be hammered.
+authRoutes.use("*", async (c, next) => {
+  const ip = c.req.header("CF-Connecting-IP") ?? "local";
+  if (!(await c.env.AUTH_LIMITER.limit({ key: ip })).success) {
+    return c.text("Too many sign-in attempts. Wait a minute and try again.", 429);
+  }
+  await next();
+});
+
 authRoutes.get("/login", (c) => {
   const url = new URL(c.req.url);
   const state = randomToken(16);

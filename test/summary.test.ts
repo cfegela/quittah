@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSummary, dueWeeklySummary, factsPrompt, fallbackSummary, summaryEmail, weekFacts } from "../worker/summary";
+import { cleanSummary, dueWeeklySummary, factsPrompt, fallbackSummary, shortName, summaryEmail, weekFacts } from "../worker/summary";
 
 const at = (date: string, hh: number, mm = 0) => ({ date, minutes: hh * 60 + mm });
 
@@ -96,5 +96,14 @@ describe("summary email", () => {
     expect(mail.text).toContain("Hi Sam,");
     expect(mail.text).toContain("1st of 3");
     expect(mail.headers["List-Unsubscribe"]).toContain("/email/unsubscribe-summary?t=");
+  });
+});
+
+describe("shortName", () => {
+  it("keeps short league names and shortens long ones", () => {
+    expect(shortName("Book Club")).toBe("Book Club");
+    const long = "The Extremely Long Named Sober October Fantasy League";
+    expect(shortName(long)).toBe("The Extremely Long Named So…");
+    expect([...shortName(long)].length).toBe(28);
   });
 });
