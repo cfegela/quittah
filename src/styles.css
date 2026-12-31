@@ -352,9 +352,10 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .legal li { margin: 0.35rem 0; }
 .legal code { font-size: 0.85em; background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
 .legal a { text-decoration: underline; text-underline-offset: 2px; }
-/* One left-aligned line at the copyright's size: "© 2026 Simplah Software · Privacy · Terms · Contact". */
+/* One centered line at the copyright's size: "© 2026 Simplah Software · Privacy · Terms · Contact". */
 .legal-footer {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 24px 0 8px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; padding: 24px 0 8px;
+  text-align: center;
   font-size: 0.75rem; color: var(--muted); opacity: 0.8;
 }
 /* The links join the footer's own row; each item but the last ends in a dot, so a wrapped line never starts with one. */
