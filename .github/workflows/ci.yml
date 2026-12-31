@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Typecheck and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # The Worker's secrets are declared in cloudflare.config.ts; tests only need placeholder values.
+      - run: cp .dev.vars.example .dev.vars
+      - run: npm run typecheck
+      - run: npm test
+
+  trivy:
+    name: Trivy (dependencies, secrets, config)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # Runs the official image at a pinned version. Fails on high or critical findings.
+      - name: Scan
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:0.76.1 fs \
+            --scanners vuln,secret,misconfig \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --skip-dirs node_modules \
+            .
+
+  semgrep:
+    name: Semgrep (code)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # Runs the official image at a pinned version with the default ruleset. Fails on any finding.
+      - name: Scan
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.181.0 semgrep scan \
+            --config p/default \
+            --metrics=off \
+            --error \
+            --exclude node_modules \
+            --exclude design \
+            .
