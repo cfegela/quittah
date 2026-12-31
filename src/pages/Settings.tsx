@@ -112,7 +112,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
           Permanently removes your profile, everything you've logged, and your league memberships. Leagues you created
           pass to another member. This can't be undone.
         </p>
-        <button className="btn btn-ghost danger" onClick={deleteAccount}>Delete my account</button>
+        <button className="btn btn-ghost danger" onClick={deleteAccount}>Delete My Account</button>
       </section>
     </div>
   );
