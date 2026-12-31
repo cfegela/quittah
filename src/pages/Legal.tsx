@@ -71,7 +71,7 @@ export function PrivacyPage() {
       <ul>
         <li>
           <strong>Activity entries</strong>: the date and type of each item you record. The types are alcoholic drinks,
-          red wine, THC use, time on social &amp; network media, exercise, reading, hobbies, taking medications, sleep, restaurant meals, salads, and sexual activity. We store
+          red wine, THC use, time on social &amp; network media, exercise, reading, hobbies, chores, health &amp; wellbeing (such as taking medications), sleep, restaurant meals, salads, and sexual activity. We store
           only that you logged the activity and when, never amounts, substances, medication names, partners, or notes.
         </li>
         <li>

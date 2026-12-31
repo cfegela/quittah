@@ -40,6 +40,8 @@ describe("pointsFor", () => {
     expect(pointsFor("reading", 4)).toBe(100);
     expect(pointsFor("reading", 6)).toBe(100);
     expect(pointsFor("meds", 1)).toBe(50);
+    expect(pointsFor("chores", 1)).toBe(25);
+    expect(pointsFor("chores", 5)).toBe(50);
     expect(pointsFor("sleep", 1)).toBe(50);
   });
   it("sums a perfect day to 600", () => {

@@ -14,7 +14,8 @@ export type ActivityType =
   | "sleep"
   | "restaurant"
   | "salad"
-  | "sex";
+  | "sex"
+  | "chores";
 
 export type ActivityGroup = "negative" | "moderation" | "positive";
 
@@ -37,19 +38,20 @@ export interface ActivityDef {
 }
 
 const ACTIVITY_LIST: ActivityDef[] = [
-  { type: "drink", group: "negative", label: "Alcoholic drink", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each" },
-  { type: "social", group: "negative", label: "Social & network media", unit: "30 min", emoji: "📱", dailyMax: null, rule: "−25 per 30 min" },
+  { type: "drink", group: "negative", label: "Alcoholic Drinks", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each" },
+  { type: "social", group: "negative", label: "Social & Network Media", unit: "30 min", emoji: "📱", dailyMax: null, rule: "−25 per 30 min" },
   { type: "hobbies", group: "positive", label: "Hobbies", unit: "30 min", emoji: "🎨", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
-  { type: "restaurant", group: "negative", label: "Restaurant meal", unit: "meal", emoji: "🍔", dailyMax: null, rule: "−50 each" },
+  { type: "restaurant", group: "negative", label: "Restaurant Meals", unit: "meal", emoji: "🍔", dailyMax: null, rule: "−50 each" },
   // In moderation: the first of the day earns points, every one after costs them.
   { type: "thc", group: "moderation", label: "THC", unit: "use", emoji: "🌿", dailyMax: null, rule: "+50 first of the day, −50 after" },
-  { type: "wine", group: "moderation", label: "Red wine", unit: "glass", emoji: "🍷", dailyMax: null, rule: "+50 first glass of the day, −50 after" },
+  { type: "wine", group: "moderation", label: "Red Wine", unit: "glass", emoji: "🍷", dailyMax: null, rule: "+50 first glass of the day, −50 after" },
   { type: "exercise", group: "positive", label: "Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
-  { type: "reading", group: "positive", label: "Read a book", unit: "30 min", emoji: "📚", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
-  { type: "meds", group: "positive", label: "Take medications", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day" },
-  { type: "sleep", group: "positive", label: "Sleep 8 hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day" },
-  { type: "salad", group: "positive", label: "Eat a salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+50, once a day" },
-  { type: "sex", group: "positive", label: "Sexual activity", unit: "time", emoji: "💕", dailyMax: 1, rule: "+50, once a day" },
+  { type: "reading", group: "positive", label: "Read Books", unit: "30 min", emoji: "📚", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
+  { type: "meds", group: "positive", label: "Health & Wellbeing", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day" },
+  { type: "sleep", group: "positive", label: "Sleep 8 Hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day" },
+  { type: "salad", group: "positive", label: "Eat Salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+50, once a day" },
+  { type: "chores", group: "positive", label: "Chores & Adulting", unit: "30 min", emoji: "🧹", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr" },
+  { type: "sex", group: "positive", label: "Sexual Activity", unit: "time", emoji: "💕", dailyMax: 1, rule: "+50, once a day" },
 ];
 
 // Display order: groups as listed in ACTIVITY_GROUPS, activities alphabetical within each group.
@@ -96,6 +98,8 @@ export function pointsFor(type: ActivityType, count: number): number {
       return 50 * Math.min(count, 1);
     case "sex":
       return 50 * Math.min(count, 1);
+    case "chores":
+      return 25 * Math.min(count, 2);
   }
 }
 

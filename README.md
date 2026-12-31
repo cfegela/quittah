@@ -7,20 +7,21 @@ A gamified harm reduction app. Players get 500 points every Monday on top of the
 | Activity | Points | Daily limit |
 |---|---|---|
 | Weekly bonus | +500 | added every Monday 00:00 (player's timezone) |
-| Alcoholic drink | −50 each | none |
-| Restaurant meal | −50 each | none |
-| Social & network media, per 30 min | −25 each | none |
-| Red wine, first glass of the day | +50 | — |
-| Red wine, each glass after | −50 each | none |
+| Alcoholic Drinks | −50 each | none |
+| Restaurant Meals | −50 each | none |
+| Social & Network Media, per 30 min | −25 each | none |
+| Red Wine, first glass of the day | +50 | — |
+| Red Wine, each glass after | −50 each | none |
 | THC, first use of the day | +50 | — |
 | THC, each use after | −50 each | none |
-| Eat a salad | +50 | 1 |
+| Chores & Adulting, per 30 min | +25 | 2 (1 hour) |
+| Eat Salad | +50 | 1 |
 | Exercise, per 30 min | +25 | 4 (2 hours) |
 | Hobbies, per 30 min | +25 | 4 (2 hours) |
-| Read a book, per 30 min | +25 | 4 (2 hours) |
-| Sexual activity | +50 | 1 |
-| Sleep 8 hours | +50 | 1 |
-| Take medications | +50 | 1 |
+| Read Books, per 30 min | +25 | 4 (2 hours) |
+| Sexual Activity | +50 | 1 |
+| Sleep 8 Hours | +50 | 1 |
+| Health & Wellbeing | +50 | 1 |
 
 - Weeks run Monday 00:00:00 to Sunday 23:59:59 in each player's own timezone.
 - Players can log today or yesterday: each day stays editable until midnight at the end of the next day, then locks. There is no penalty for a day left blank; reminder emails nudge players instead.
