@@ -48,7 +48,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
 
   return (
     <div className="stack">
-      <Link href="/" className="back">← Home</Link>
+      <Link href="/" className="back">« Home</Link>
       <ProfileCard me={me} setMe={setMe} />
       <button className="btn btn-ghost" onClick={signOut}>Sign Out</button>
 

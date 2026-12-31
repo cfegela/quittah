@@ -88,7 +88,7 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
 
   return (
     <div className="stack">
-      <Link href="/" className="back">← Home</Link>
+      <Link href="/" className="back">« Home</Link>
       <section className="card">
         <div className="league-head">
           <LeagueName view={view} onChanged={load} />
