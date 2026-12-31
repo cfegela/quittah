@@ -664,9 +664,6 @@ function MembersCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
   return (
     <section className="card">
       <h2>Players</h2>
-      {isCommissioner && (
-        <p className="muted small">Co-commissioners can change scoring. Tap + to add one, × to remove one.</p>
-      )}
       <ul className="member-list">
         {members.map((m) => (
           <li key={m.userId} className="member-row">
