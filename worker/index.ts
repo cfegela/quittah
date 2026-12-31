@@ -863,7 +863,7 @@ async function sendWeeklySummary(env: Env, user: SummaryUser, weekStart: string,
 const SUMMARY_USER_COLUMNS =
   "id, COALESCE(display_name, name) AS name, email, timezone, start_date, unsubscribe_token";
 
-/** Cron entry point: on Monday mornings, send last week's summary to each opted-in player who logged last week. */
+/** Cron entry point: on Monday mornings, send last week's summary to every opted-in player who was playing then. */
 async function sendDueSummaries(env: Env, at = new Date()): Promise<void> {
   const usersRes = await env.DB.prepare(
     `SELECT ${SUMMARY_USER_COLUMNS} FROM users
@@ -873,12 +873,8 @@ async function sendDueSummaries(env: Env, at = new Date()): Promise<void> {
   let failed = 0;
   for (const user of usersRes.results) {
     const weekStart = dueWeeklySummary(localClock(at, user.timezone!));
+    // Everyone gets one, even for a week with nothing logged, except players who started after it ended.
     if (!weekStart || addDays(weekStart, 6) < user.start_date!) continue;
-    // Only players who logged at least one day of the week get a recap of it.
-    const logged = await env.DB.prepare("SELECT 1 FROM checkins WHERE user_id = ? AND date BETWEEN ? AND ? LIMIT 1")
-      .bind(user.id, weekStart, addDays(weekStart, 6))
-      .first();
-    if (!logged) continue;
     // Claim it first so overlapping cron runs can't double-send.
     const claim = await env.DB.prepare(
       "INSERT OR IGNORE INTO reminder_log (user_id, date, kind, sent_at) VALUES (?, ?, 'weekly', ?)",
@@ -920,10 +916,8 @@ api.post("/me/weekly-summary", async (c) => {
   await c.env.DB.prepare("INSERT INTO reminder_log (user_id, date, kind, sent_at) VALUES (?, ?, 'weekly-test', ?)")
     .bind(userId, String(at.getTime()), at.getTime())
     .run();
-  // TEMPORARY, for testing: summarize the current week so far. Switch back to last week:
-  //   addDays(weekStart(localNow(at, user.timezone).date), -7)
-  const testWeek = weekStart(localNow(at, user.timezone).date);
-  const { usedAi } = await sendWeeklySummary(c.env, user, testWeek, at);
+  const lastWeek = addDays(weekStart(localNow(at, user.timezone).date), -7);
+  const { usedAi } = await sendWeeklySummary(c.env, user, lastWeek, at);
   return c.json({ ok: true, sentTo: user.email, usedAi });
 });
 

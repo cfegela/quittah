@@ -109,7 +109,7 @@ export function PrivacyPage() {
           To email you a weekly summary on Monday morning: a short recap of your last week, written by AI from your
           activity counts and points. To write it, those counts and points (not your name, email address, or league
           names) are processed by Cloudflare’s Workers AI service, which doesn’t keep them after writing the summary or use them to train AI models. Summaries are on
-          by default and go only to players who logged at least one day that week.
+          by default and go to every player who was signed up that week.
         </li>
         <li>To keep the service secure, prevent abuse, and fix problems.</li>
       </ul>

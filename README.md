@@ -115,7 +115,7 @@ To test locally, trigger the cron with `curl -X POST -H 'Content-Type: applicati
 On Monday between 10am and 12:30pm in each player's timezone, the same cron sends last week's summary (`worker/summary.ts`): a short AI-written recap of the week, plus the week's activity points, the week before, days logged, running total, and league ranks.
 
 - Written by Workers AI (`@cf/openai/gpt-oss-120b`, the `AI` binding). The model sees only activity counts and points: never names, email addresses, league names, or custom activity names. If the AI call fails, the email carries a plain recap built from the numbers instead.
-- Goes to players with weekly summaries on (the default) who logged at least one day of that week. `reminder_log` (kind `weekly`, date = the week's Monday) makes it go out once.
+- Goes to every player with weekly summaries on (the default) who had signed up by the end of that week, including weeks with nothing logged. `reminder_log` (kind `weekly`, date = the week's Monday) makes it go out once.
 - Has its own unsubscribe link (`/email/unsubscribe-summary`), separate from daily reminders. Players can toggle it in Settings.
 - Settings also has "Send me last week's summary now", which emails the signed-in player their summary right away (at most once every 2 minutes), for previewing it.
 - The AI binding always runs remotely, also in local development (it uses your Cloudflare account). Unit tests leave it out.
