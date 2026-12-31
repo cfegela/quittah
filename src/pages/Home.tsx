@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { categoryOf, customPoints, describeCustom } from "../../shared/custom";
 import { ActivityIcon } from "../ActivityIcon";
 import { Flag } from "../Flag";
@@ -286,23 +286,7 @@ function dayTitle(d: DaySummary): string {
 }
 
 function Leagues({ me }: { me: Me }) {
-  const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function create(e: FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) return;
-    setCreating(true);
-    setError(null);
-    try {
-      const { id } = await api.createLeague(name.trim());
-      navigate(`/leagues/${id}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create league");
-      setCreating(false);
-    }
-  }
 
   return (
     <section className="card">
@@ -327,18 +311,59 @@ function Leagues({ me }: { me: Me }) {
           ))}
         </ul>
       )}
-      <form className="inline-form" onSubmit={create}>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="New league name"
-          maxLength={60}
-          aria-label="New league name"
-        />
-        <button className="btn" disabled={creating || !name.trim()}>Create</button>
-      </form>
-      {error && <p className="error">{error}</p>}
+      <button className="link-button add-custom" onClick={() => setCreating(true)}>
+        + Create New League
+      </button>
+      {creating && <CreateLeagueModal onClose={() => setCreating(false)} />}
     </section>
+  );
+}
+
+/** Name a new league; creating it opens its page, where you can invite players. */
+function CreateLeagueModal({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const { id } = await api.createLeague(name.trim());
+      navigate(`/leagues/${id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create league");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <dialog ref={dialog} className="modal" onClose={onClose} onCancel={onClose}>
+      <form className="modal-body" onSubmit={create}>
+        <h2>Create New League</h2>
+        <p className="muted small">You'll be its commissioner. Share the invite link from the league page.</p>
+        <label className="field">
+          <span>Name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
+        </label>
+        {error && <p className="error">{error}</p>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+          <button className="btn" disabled={saving || !name.trim()}>
+            {saving ? "Creating…" : "Create league"}
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 
