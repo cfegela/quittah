@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { AppEnv, Env } from "./env";
+import { lastLogoutUtc } from "../shared/leagueRules";
 import { createLeague, DEFAULT_LEAGUE_NAME, randomToken } from "./leagues";
 
 const SESSION_COOKIE = "quittah_session";
@@ -29,11 +30,32 @@ export function clearSessionCookie(c: Context<AppEnv>): void {
 export async function getSessionUserId(c: Context<AppEnv>): Promise<string | null> {
   const token = getCookie(c, SESSION_COOKIE);
   if (!token) return null;
-  const row = await c.env.DB.prepare("SELECT user_id, expires_at FROM sessions WHERE id = ?")
-    .bind(await sha256(token))
-    .first<{ user_id: string; expires_at: number }>();
-  if (!row || row.expires_at < Date.now()) return null;
+  const id = await sha256(token);
+  const row = await c.env.DB.prepare(
+    "SELECT s.user_id, s.expires_at, u.timezone FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?",
+  )
+    .bind(id)
+    .first<{ user_id: string; expires_at: number; timezone: string | null }>();
+  if (!row) return null;
+  const now = Date.now();
+  // Every session is created with the same lifetime, so its sign-in time is its expiry minus that.
+  const signedInAt = row.expires_at - SESSION_TTL_SECONDS * 1000;
+  // Players are signed out nightly at 2am in their own timezone, as well as when the session's lifetime runs out.
+  if (row.expires_at < now || signedInAt < lastLogoutUtc(now, row.timezone ?? "UTC")) {
+    await c.env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(id).run();
+    return null;
+  }
   return row.user_id;
+}
+
+/**
+ * Finish signing in: send the player on, telling the browser to drop its cached copy of the app first
+ * so they always land on the latest version.
+ */
+function signedInRedirect(c: Context<AppEnv>, path: string) {
+  c.header("Clear-Site-Data", '"cache"');
+  c.header("Cache-Control", "no-store");
+  return c.redirect(path);
 }
 
 async function startSession(c: Context<AppEnv>, userId: string): Promise<void> {
@@ -145,7 +167,7 @@ authRoutes.get("/callback", async (c) => {
     name: String(claims.name ?? claims.email),
   });
   await startSession(c, userId);
-  return c.redirect(safePath(expected.redirect));
+  return signedInRedirect(c, safePath(expected.redirect));
 });
 
 authRoutes.post("/logout", async (c) => {
@@ -166,5 +188,5 @@ authRoutes.get("/dev", async (c) => {
     name,
   });
   await startSession(c, userId);
-  return c.redirect(safePath(c.req.query("redirect")));
+  return signedInRedirect(c, safePath(c.req.query("redirect")));
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_ACTIVITY_TYPES, countedAt, customOffAt, localMidnightUtc, parseDisabled } from "../shared/leagueRules";
+import { ALL_ACTIVITY_TYPES, countedAt, customOffAt, lastLogoutUtc, localMidnightUtc, parseDisabled } from "../shared/leagueRules";
 import { dayPoints } from "../shared/rules";
 import { summarizeWeek } from "../shared/week";
 
@@ -73,5 +73,25 @@ describe("custom activities in a league's rules", () => {
   });
   it("keeps custom types when parsing stored rules", () => {
     expect(parseDisabled('["drink","custom:x","bogus"]')).toEqual(["drink", "custom:x"]);
+  });
+});
+
+describe("nightly logout", () => {
+  const at = (iso: string) => Date.parse(iso);
+  it("is 2am today once 2am has passed, in the player's timezone", () => {
+    // 10am in New York on Dec 31 (EST, UTC-5): the last logout was 2am that morning.
+    expect(lastLogoutUtc(at("2026-12-31T15:00:00Z"), "America/New_York")).toBe(at("2026-12-31T07:00:00Z"));
+  });
+  it("is 2am yesterday before 2am", () => {
+    // 1am in New York on Dec 31: the last logout was 2am on Dec 30.
+    expect(lastLogoutUtc(at("2026-12-31T06:00:00Z"), "America/New_York")).toBe(at("2026-12-30T07:00:00Z"));
+  });
+  it("uses each player's own clock", () => {
+    expect(lastLogoutUtc(at("2026-12-31T15:00:00Z"), "Asia/Tokyo")).toBe(at("2026-12-31T17:00:00Z") - 24 * 3600 * 1000);
+    expect(lastLogoutUtc(at("2026-12-31T15:00:00Z"), "UTC")).toBe(at("2026-12-31T02:00:00Z"));
+  });
+  it("handles the night clocks go back", () => {
+    // Nov 1, 2026: New York goes from EDT (UTC-4) to EST (UTC-5) at 2am EDT.
+    expect(lastLogoutUtc(at("2026-11-01T12:00:00Z"), "America/New_York")).toBe(at("2026-11-01T07:00:00Z"));
   });
 });

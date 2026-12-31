@@ -46,7 +46,12 @@ export function parseDisabled(json: string): string[] {
 
 /** The UTC instant of local midnight starting `date` in `timeZone`. */
 export function localMidnightUtc(date: string, timeZone: string): number {
-  const target = Date.parse(`${date}T00:00:00Z`);
+  return localTimeUtc(date, timeZone, 0);
+}
+
+/** The UTC instant of `hour`:00 on local `date` in `timeZone` (DST-safe). */
+export function localTimeUtc(date: string, timeZone: string, hour: number): number {
+  const target = Date.parse(`${date}T${String(hour).padStart(2, "0")}:00:00Z`);
   const fmt = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
@@ -67,4 +72,17 @@ export function localMidnightUtc(date: string, timeZone: string): number {
     t -= diff;
   }
   return t;
+}
+
+/** Sessions end at this local hour every night, in the player's timezone. */
+export const LOGOUT_HOUR = 2;
+
+/** The most recent nightly logout (2am local in `timeZone`) at or before instant `now`. */
+export function lastLogoutUtc(now: number, timeZone: string): number {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const todays = localTimeUtc(today, timeZone, LOGOUT_HOUR);
+  if (todays <= now) return todays;
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return localTimeUtc(d.toISOString().slice(0, 10), timeZone, LOGOUT_HOUR);
 }

@@ -39,6 +39,17 @@ export function App() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load, state.status]);
 
+  // Players are signed out at 2am their time. If the app is open then, check in just after so it shows sign-in.
+  useEffect(() => {
+    if (state.status !== "ready") return;
+    const now = new Date();
+    const next = new Date(now);
+    next.setHours(2, 0, 5, 0);
+    if (next <= now) next.setDate(next.getDate() + 1);
+    const timer = window.setTimeout(() => void load(), next.getTime() - now.getTime());
+    return () => window.clearTimeout(timer);
+  }, [load, state.status]);
+
   // Legal pages are public: they render the same whether or not you're signed in.
   if (path === "/privacy") return <PrivacyPage />;
   if (path === "/terms") return <TermsPage />;
