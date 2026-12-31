@@ -15,7 +15,7 @@ A gamified harm reduction app. Players get 500 points every Monday on top of the
 | THC, first use of the day | +50 | — |
 | THC, each use after | −50 each | none |
 | Chores & Adulting, per 30 min | +25 | 2 (1 hour) |
-| Eat Salad | +50 | 1 |
+| Eat Salad | +50 each | none |
 | Physical Exercise, per 30 min | +25 | 4 (2 hours) |
 | Hobbies, per 30 min | +25 | 4 (2 hours) |
 | Read Books, per 30 min | +25 | 4 (2 hours) |

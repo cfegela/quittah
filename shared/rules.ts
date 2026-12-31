@@ -50,7 +50,7 @@ const ACTIVITY_LIST: ActivityDef[] = [
   { type: "reading", group: "positive", label: "Read Books", unit: "30 min", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Books in print, on a reader, or as audiobooks." },
   { type: "meds", group: "positive", label: "Healthcare & Wellbeing", unit: "30 min", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Taking your medications, a doctor or therapy visit, or other care for physical or mental health." },
   { type: "sleep", group: "positive", label: "Full Night's Sleep", unit: "night", dailyMax: 1, rule: "+50, once a day", about: "A full night of at least 8 hours." },
-  { type: "salad", group: "positive", label: "Eat Salad", unit: "salad", dailyMax: 1, rule: "+50, once a day", about: "A real salad, as a meal or a side." },
+  { type: "salad", group: "positive", label: "Eat Salad", unit: "salad", dailyMax: null, rule: "+50 each", about: "A real salad, as a meal or a side." },
   { type: "chores", group: "positive", label: "Chores & Adulting", unit: "30 min", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Cleaning, laundry, errands, bills, and other life admin." },
   { type: "sex", group: "positive", label: "Sexual Activity", unit: "time", dailyMax: 1, rule: "+50, once a day", about: "Intimacy with a partner or on your own." },
 ];
@@ -103,7 +103,7 @@ export function pointsFor(type: ActivityType, count: number, date?: string): num
     case "restaurant":
       return -50 * count;
     case "salad":
-      return 50 * Math.min(count, 1);
+      return 50 * count;
     case "sex":
       return 50 * Math.min(count, 1);
     case "chores":

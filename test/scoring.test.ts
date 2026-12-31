@@ -44,7 +44,7 @@ describe("pointsFor", () => {
     expect(pointsFor("exercise", 6)).toBe(100);
     expect(pointsFor("restaurant", 3)).toBe(-150);
     expect(pointsFor("restaurant", 5)).toBe(-250); // no daily cap
-    expect(pointsFor("salad", 2)).toBe(50);
+    expect(pointsFor("salad", 2)).toBe(100); // no daily cap
     expect(pointsFor("sex", 1)).toBe(50);
     expect(pointsFor("hobbies", 4)).toBe(100);
     expect(pointsFor("hobbies", 5)).toBe(100);
