@@ -48,7 +48,18 @@ export interface Standing {
   rank: number;
 }
 
-/** Competition ranking: 100, 90, 90, 80 rank 1, 2, 2, 4. Expects scores sorted best first. */
-export function withRanks<T extends { score: number }>(sorted: T[]): (T & { rank: number })[] {
-  return sorted.map((s) => ({ ...s, rank: sorted.filter((o) => o.score > s.score).length + 1 }));
+/** Competition ranking, used everywhere a rank is shown: 100, 90, 90, 80 rank 1, 2, 2, 4. */
+export function rankOf(scores: readonly number[], score: number): number {
+  return scores.filter((s) => s > score).length + 1;
+}
+
+/** The rank of each score in `scores`. */
+export function ranksOf(scores: readonly number[]): number[] {
+  return scores.map((s) => rankOf(scores, s));
+}
+
+/** Standings with each one's rank. */
+export function withRanks<T extends { score: number }>(standings: T[]): (T & { rank: number })[] {
+  const scores = standings.map((s) => s.score);
+  return standings.map((s) => ({ ...s, rank: rankOf(scores, s.score) }));
 }

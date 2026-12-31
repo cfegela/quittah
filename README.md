@@ -1,6 +1,6 @@
 # Quittah
 
-A gamified harm reduction app. Players get 500 points every Monday on top of their running total, log their day, and compete on real-time league leaderboards.
+A gamified harm reduction app. Players get 500 points every Monday, log their day in a league, and compete on real-time league leaderboards.
 
 ## Rules
 
@@ -26,10 +26,10 @@ A gamified harm reduction app. Players get 500 points every Monday on top of the
 - Weeks run Monday 00:00:00 to Sunday 23:59:59 in each player's own timezone.
 - Players can log today or yesterday: each day stays editable until midnight at the end of the next day, then locks. There is no penalty for a day left blank; reminder emails nudge players instead.
 - Scores can go negative. Everything is on the honor system.
-- Scores are a running total that never resets: a player who ends Sunday at 800 starts Monday at 1,300. Someone joining mid-week gets the full 500 for that week, and days before they joined are never penalized.
+- Within a season, a league score is a running total: a player who ends Sunday at 800 starts Monday at 1,300. It starts over when a new season begins. Someone joining mid-week gets the full 500 for that week, and days before they joined are never penalized.
 - Leagues are scored completely separately. You play in one **current** league at a time (marked in Your Leagues on Home; **Select** switches): Home shows its score and activities, and everything you log counts only there (`entries.league_id`). A league you create or join becomes current and starts you at 500 for that week; nothing logged elsewhere, or before you joined, carries in.
 - Each league scores with its own activities. Each week uses the rules in effect when it ended, so changing a league's scoring only affects the current week and later.
-- Leaderboards show running totals only, never individual activities.
+- Leaderboards show scores only, never individual activities.
 
 The rules live in `shared/rules.ts` and `shared/week.ts`. The worker and the UI both use them, and `test/scoring.test.ts` covers them.
 

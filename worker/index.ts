@@ -18,7 +18,7 @@ import {
 } from "../shared/week";
 import { authRoutes, clearSessionCookie, deleteStaleSessions, getSessionUserId } from "./auth";
 import { createLeague } from "./leagues";
-import { finalizeDue, rolloverDue, seasonFor, seasonWindow, withRanks, type Season, type Standing } from "../shared/season";
+import { finalizeDue, rankOf, rolloverDue, seasonFor, seasonWindow, withRanks, type Season, type Standing } from "../shared/season";
 import type { AppEnv, Env } from "./env";
 import { emailRoutes, localClock, sendDueReminders } from "./reminders";
 import { aiSummary, dueWeeklySummary, fallbackSummary, summaryEmail, weekFacts, type WeekFacts } from "./summary";
@@ -1028,10 +1028,6 @@ interface SummaryUser extends UserRow {
   unsubscribe_token: string;
 }
 
-/** Same-rank ties: 100, 90, 90, 80 rank 1, 2, 2, 4. */
-function rankOf(scores: number[], score: number): number {
-  return scores.filter((s) => s > score).length + 1;
-}
 
 /**
  * Last week, league by league, for one player: each league's log, scored by its rules, with the player's

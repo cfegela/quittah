@@ -12,10 +12,39 @@ const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   const league = me.leagues.find((l) => l.current) ?? null;
+
+  // Reminder emails link to /?league=<id>&day=yesterday for the league and day that need logging. Read the
+  // link once, then tidy the address bar so later league switches start on Today.
+  const [{ linked, day }] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.has("league") || q.has("day")) history.replaceState(null, "", window.location.pathname);
+    return { linked: q.get("league"), day: q.get("day") === "yesterday" ? ("yesterday" as const) : ("today" as const) };
+  });
+  const [switching, setSwitching] = useState(() => linked !== null && me.leagues.some((l) => l.id === linked && !l.current));
+  useEffect(() => {
+    if (!switching || !linked) return;
+    let cancelled = false;
+    api
+      .setCurrentLeague(linked)
+      .then((next) => !cancelled && setMe(next))
+      .catch(() => undefined)
+      .finally(() => !cancelled && setSwitching(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [switching, linked]);
+
+  const startDay = useRef<"today" | "yesterday">(day);
+  // Once the first league's log has shown (after any switch the link asked for), later ones open on Today.
+  useEffect(() => {
+    if (!switching) startDay.current = "today";
+  });
+  if (switching) return <div className="center-screen"><div className="spinner" /></div>;
   return (
     <div className="stack">
       {me.current && league ? (
-        <LeagueLog me={me} current={me.current} league={league} setMe={setMe} />
+        // Keyed by league, so switching leagues starts the log fresh (back on Today, no stale error).
+        <LeagueLog key={league.id} me={me} current={me.current} league={league} setMe={setMe} startDay={startDay.current} />
       ) : (
         <section className="card">
           <h2>Start a League</h2>
@@ -33,17 +62,17 @@ function LeagueLog({
   current,
   league,
   setMe,
+  startDay,
 }: {
   me: Me;
   current: NonNullable<Me["current"]>;
   league: Me["leagues"][number];
   setMe: (m: Me) => void;
+  /** Which tab to open on: Yesterday when a reminder email linked to it. */
+  startDay: "today" | "yesterday";
 }) {
   const yesterday = addDays(me.today, -1);
-  // Reminder emails link to /?day=yesterday.
-  const [selected, setSelected] = useState<"today" | "yesterday">(() =>
-    new URLSearchParams(window.location.search).get("day") === "yesterday" ? "yesterday" : "today",
-  );
+  const [selected, setSelected] = useState<"today" | "yesterday">(startDay);
   const date = selected === "yesterday" && current.yesterdayOpen ? yesterday : me.today;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

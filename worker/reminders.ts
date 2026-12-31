@@ -79,13 +79,14 @@ interface Candidate {
 export function dueLeagueReminder(
   clock: LocalClock,
   startDate: string,
-  leagues: { name: string; joined: string; logged: Set<string> }[],
-): { kind: ReminderKind; date: string; leagues: string[] } | null {
-  let due: { kind: ReminderKind; date: string; leagues: string[] } | null = null;
+  leagues: { id: string; name: string; joined: string; logged: Set<string> }[],
+): { kind: ReminderKind; date: string; leagues: string[]; leagueId: string } | null {
+  let due: { kind: ReminderKind; date: string; leagues: string[]; leagueId: string } | null = null;
   for (const l of leagues) {
     const r = dueReminder(clock, l.joined > startDate ? l.joined : startDate, l.logged);
     if (!r) continue;
-    if (!due) due = { ...r, leagues: [l.name] };
+    // The email's link opens the first league that still needs logging.
+    if (!due) due = { ...r, leagues: [l.name], leagueId: l.id };
     else if (due.kind === r.kind && due.date === r.date) due.leagues.push(l.name);
   }
   return due;
@@ -125,6 +126,7 @@ export async function sendDueReminders(env: Env, at = new Date()): Promise<{ sen
   let failed = 0;
   for (const user of usersRes.results as unknown as Candidate[]) {
     const leagues = (memberships.get(user.id) ?? []).map((m) => ({
+      id: m.league_id,
       name: m.name,
       joined: localClock(new Date(m.joined_at), user.timezone).date,
       logged: logged.get(`${user.id}|${m.league_id}`) ?? new Set<string>(),
@@ -140,7 +142,7 @@ export async function sendDueReminders(env: Env, at = new Date()): Promise<{ sen
     if (claim.meta.changes === 0) continue;
     try {
       // Naming leagues only helps when there's more than one.
-      await env.EMAIL.send(reminderEmail(user, due.kind, leagues.length > 1 ? due.leagues : []));
+      await env.EMAIL.send(reminderEmail(user, due.kind, leagues.length > 1 ? due.leagues : [], due.leagueId));
       sent++;
     } catch (err) {
       failed++;
@@ -170,10 +172,16 @@ export function reminderEmail(
   kind: ReminderKind,
   /** Leagues still to log, when the player is in more than one. */
   leagues: string[] = [],
+  /** The league the link opens on Home. */
+  leagueId?: string,
 ) {
   const first = user.name.trim().split(/\s+/)[0] || "there";
   const unsubscribe = `${SITE}/email/unsubscribe?t=${user.unsubscribe_token}`;
-  const link = kind === "evening" ? `${SITE}/` : `${SITE}/?day=yesterday`;
+  const params = new URLSearchParams();
+  if (leagueId) params.set("league", leagueId);
+  if (kind === "morning") params.set("day", "yesterday");
+  const query = params.toString();
+  const link = `${SITE}/${query ? `?${query}` : ""}`;
   const subject = kind === "evening" ? "Log your day on Quittah" : "Yesterday isn’t logged yet. You have until midnight";
   const where = leagues.length ? ` in ${listNames(leagues)}` : "";
   const lead =

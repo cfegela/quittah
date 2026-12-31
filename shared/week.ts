@@ -122,6 +122,9 @@ export function summarizeWeek(
 ): WeekSummary {
   const countsByDate = new Map<string, DayCounts>();
   for (const e of data.entries) {
+    // Days before the player started (in a league: before they joined it) don't count, e.g. old entries
+    // from an earlier stint in a league they've rejoined.
+    if (e.date < data.startDate) continue;
     const c = countsByDate.get(e.date) ?? {};
     c[e.type] = (c[e.type] ?? 0) + 1;
     countsByDate.set(e.date, c);
@@ -134,7 +137,7 @@ export function summarizeWeek(
     const counts = countsByDate.get(date) ?? {};
     let points = dayPoints(counts, counted, date);
     for (const a of custom ?? []) points += customPoints(a, counts[a.type] ?? 0);
-    const checkedIn = data.checkins.has(date);
+    const checkedIn = date >= data.startDate && data.checkins.has(date);
     let status: DayStatus;
     if (date > now.date) status = "future";
     else if (date < data.startDate) status = "before-start";

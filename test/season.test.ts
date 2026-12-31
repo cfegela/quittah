@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { finalizeDue, rolloverDue, seasonFor, seasonWindow, withRanks } from "../shared/season";
-import { runningTotal } from "../shared/week";
+import { finalizeDue, ranksOf, rolloverDue, seasonFor, seasonWindow, withRanks } from "../shared/season";
+import { runningTotal, summarizeWeek } from "../shared/week";
 
 describe("seasonFor", () => {
   const s1 = { number: 1, start: null, end: "2027-01-03" }; // Season 1 ends Sunday, Jan 3
@@ -53,5 +53,26 @@ describe("season scores", () => {
 describe("withRanks", () => {
   it("shares ranks on ties", () => {
     expect(withRanks([{ score: 100 }, { score: 90 }, { score: 90 }, { score: 80 }]).map((s) => s.rank)).toEqual([1, 2, 2, 4]);
+  });
+});
+
+describe("rejoining a league", () => {
+  it("ignores entries from before the player (re)joined, even in the same week", () => {
+    const entries = [
+      { date: "2026-12-28", type: "salad" }, // logged before leaving
+      { date: "2026-12-30", type: "salad" }, // after rejoining on Dec 30
+    ];
+    const data = { startDate: "2026-12-30", entries, checkins: new Set(entries.map((e) => e.date)) };
+    const week = summarizeWeek("2026-12-28", data, { date: "2026-12-30", hour: 9 });
+    expect(week.days.filter((d) => d.checkedIn).map((d) => d.date)).toEqual(["2026-12-30"]);
+    expect(week.total).toBe(500 + 50);
+    expect(runningTotal(data, { date: "2026-12-30", hour: 9 })).toBe(500 + 50);
+  });
+});
+
+describe("ranksOf", () => {
+  it("ranks the same way everywhere, ties shared", () => {
+    expect(ranksOf([100, 90, 90, 80])).toEqual([1, 2, 2, 4]);
+    expect(ranksOf([500])).toEqual([1]);
   });
 });

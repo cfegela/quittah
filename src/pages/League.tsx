@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ACTIVITIES, ACTIVITY_GROUPS } from "../../shared/rules";
 import { api, ApiError, type LeagueRole, type LeagueView, type Me } from "../api";
 import { addDays, seasonLatestEnd, sundaysBetween } from "../../shared/week";
+import { ranksOf } from "../../shared/season";
 import {
   CATEGORY_CHOICES,
   CUSTOM_LIMITS,
@@ -97,13 +98,18 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
   }
 
   async function leave() {
-    if (!confirm(`Leave ${view!.league.name}? Your scores stay with you.`)) return;
+    if (
+      !confirm(
+        `Leave ${view!.league.name}? Your score in it won't count any more. If you rejoin later, you start over at 500.`,
+      )
+    )
+      return;
     await api.leaveLeague(id);
     await onLeft();
     navigate("/");
   }
 
-  const ranks = rankStandings(view.standings.map((s) => s.score));
+  const ranks = ranksOf(view.standings.map((s) => s.score));
   const season = view.league.season;
   // For the first week of a new season, the last one's champion gets a shout-out.
   const lastSeason = view.pastSeasons[0];
@@ -743,11 +749,6 @@ function roleOrder(role: LeagueRole): number {
 }
 
 /** Competition ranking: ties share a rank (1, 2, 2, 4). */
-function rankStandings(scores: number[]): number[] {
-  let rank = 0;
-  return scores.map((s, i) => (i > 0 && scores[i - 1] === s ? rank : (rank = i + 1)));
-}
-
 /** Opens the league's WebSocket and refetches whenever a member's score changes. */
 function useLiveUpdates(id: string, onChange: () => void, setLive: (v: boolean) => void) {
   const onChangeRef = useRef(onChange);
