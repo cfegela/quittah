@@ -269,6 +269,18 @@ describe("custom activities", () => {
     expect(runningTotal(data, now)).toBe(550);
     expect(runningTotal(data, now, { custom: [a] })).toBe(600);
   });
+
+  it("skips a custom activity in the weeks the league had it turned off", () => {
+    const a = { ...meditate, id: "m1", type: customType("m1") };
+    const entries = [
+      { date: "2026-12-23", type: a.type }, // a week it was turned off
+      { date: "2026-12-30", type: a.type }, // a week it counted
+    ];
+    const data = { startDate: "2026-12-21", entries, checkins: new Set(entries.map((e) => e.date)) };
+    const now = { date: "2026-12-30", hour: 9 };
+    const customFor = (week: string) => (week === "2026-12-21" ? [] : [a]);
+    expect(runningTotal(data, now, { customFor })).toBe(1000 + customPoints(a, 1));
+  });
 });
 
 describe("custom activity form choices", () => {

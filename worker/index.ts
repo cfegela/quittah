@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { ACTIVITIES, ACTIVITY_BY_TYPE, isActivityType, type ActivityType } from "../shared/rules";
-import { countedAt, localMidnightUtc, parseDisabled, type RulesChange } from "../shared/leagueRules";
+import { countedAt, customOffAt, localMidnightUtc, parseDisabled, type RulesChange } from "../shared/leagueRules";
 import { CUSTOM_LIMITS, customIdOf, customType, validateCustom, type CustomActivity } from "../shared/custom";
 import {
   addDays,
@@ -118,15 +118,20 @@ function scorePlayer(
   };
   const thisStart = weekStart(now.date);
   const lastStart = addDays(thisStart, -7);
-  const countedFor = (start: string) => {
-    if (!rules) return undefined;
+  // Each week is scored with the league's rules as they stood when it ended (or now, for this week).
+  const cutoffFor = (start: string) => {
     let cutoff = Math.min(at.getTime(), localMidnightUtc(addDays(start, 7), tz) - 1);
     if (season) cutoff = Math.min(cutoff, localMidnightUtc(addDays(season.to, 1), tz) - 1);
-    return countedAt(rules, cutoff);
+    return cutoff;
+  };
+  const countedFor = (start: string) => (rules ? countedAt(rules, cutoffFor(start)) : undefined);
+  const customFor = (start: string) => {
+    const off = rules ? customOffAt(rules, cutoffFor(start)) : new Set<string>();
+    return (custom ?? []).filter((a) => !off.has(a.type));
   };
   const week = summarizeWeek(thisStart, data, now, countedFor(thisStart));
   const lastWeekSummary = summarizeWeek(lastStart, data, now, countedFor(lastStart));
-  const total = runningTotal(data, now, { countedFor, window: season ?? undefined, custom });
+  const total = runningTotal(data, now, { countedFor, window: season ?? undefined, customFor });
   return { now, total, week, lastWeekSummary };
 }
 
@@ -253,8 +258,9 @@ async function meState(env: Env, userId: string) {
           // Your score under this league's rules and custom activities, for its season if it has one.
           score: scorePlayer(user, entries, checkins, at, rules.get(l.id) ?? [], scoringWindow(season), c?.all).total,
           seasonEnded: season ? score.now.date > season.to : false,
-          // Custom activities you can log for this league.
+          // Custom activities you can log for this league, and which of them it has turned off.
           customActivities: c?.active ?? [],
+          customOff: [...customOffAt(rules.get(l.id) ?? [], at.getTime())],
         };
       },
     ),
@@ -561,6 +567,8 @@ api.get("/leagues/:id", async (c) => {
     },
     activities: ACTIVITIES.map((a) => ({ type: a.type, counted: counted.has(a.type) })),
     customActivities: custom.active,
+    // Custom activity types the league currently has turned off.
+    customOff: [...customOffAt(rules, at.getTime())],
     standings,
   });
 });
@@ -606,13 +614,19 @@ api.put("/leagues/:id/activities", async (c) => {
   if (!canManage(await roleIn(c.env, leagueId, userId))) {
     return c.json({ error: "Only commissioners can change scoring." }, 403);
   }
+  // `counted` lists the built-in and custom ("custom:<id>") activities that count; everything else is turned off.
   const body = await readJson<{ counted: string[] }>(c);
-  if (!Array.isArray(body.counted) || !body.counted.every(isActivityType)) {
+  const liveRes = await c.env.DB.prepare("SELECT id FROM league_activities WHERE league_id = ? AND deleted_at IS NULL")
+    .bind(leagueId)
+    .all<{ id: string }>();
+  const customTypes = liveRes.results.map((r) => customType(r.id));
+  const known = new Set<string>([...ACTIVITIES.map((a) => a.type), ...customTypes]);
+  if (!Array.isArray(body.counted) || !body.counted.every((t) => typeof t === "string" && known.has(t))) {
     return c.json({ error: "Invalid activities" }, 400);
   }
-  const counted = new Set<ActivityType>(body.counted);
+  const counted = new Set<string>(body.counted);
   if (counted.size === 0) return c.json({ error: "A league needs at least one activity." }, 400);
-  const disabled = ACTIVITIES.map((a) => a.type).filter((t) => !counted.has(t));
+  const disabled = [...ACTIVITIES.map((a) => a.type), ...customTypes].filter((t) => !counted.has(t));
   await c.env.DB.prepare(
     "INSERT INTO league_rule_changes (league_id, effective_at, disabled, changed_by) VALUES (?, ?, ?, ?)",
   )

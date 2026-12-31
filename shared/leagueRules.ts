@@ -1,28 +1,44 @@
+import { CUSTOM_PREFIX } from "./custom";
 import { ACTIVITIES, isActivityType, type ActivityType } from "./rules";
 
-/** One edit to a league's scoring. Leagues store what's turned *off*, so new activities count by default. */
+/**
+ * One edit to a league's scoring. Leagues store what's turned *off*, so new activities count by default.
+ * `disabled` holds built-in activity types and custom ones ("custom:<id>").
+ */
 export interface RulesChange {
   effectiveAt: number; // ms since epoch
-  disabled: ActivityType[];
+  disabled: string[];
+}
+
+function latestAt(history: readonly RulesChange[], at: number): RulesChange | undefined {
+  let latest: RulesChange | undefined;
+  for (const change of history) {
+    if (change.effectiveAt <= at && (!latest || change.effectiveAt >= latest.effectiveAt)) latest = change;
+  }
+  return latest;
 }
 
 export const ALL_ACTIVITY_TYPES: ReadonlySet<ActivityType> = new Set(ACTIVITIES.map((a) => a.type));
 
 /** Activities a league counted at instant `at`. Before any change, a league counts everything. */
 export function countedAt(history: readonly RulesChange[], at: number): ReadonlySet<ActivityType> {
-  let latest: RulesChange | undefined;
-  for (const change of history) {
-    if (change.effectiveAt <= at && (!latest || change.effectiveAt >= latest.effectiveAt)) latest = change;
-  }
+  const latest = latestAt(history, at);
   if (!latest) return ALL_ACTIVITY_TYPES;
   const off = new Set(latest.disabled);
   return new Set(ACTIVITIES.map((a) => a.type).filter((t) => !off.has(t)));
 }
 
-export function parseDisabled(json: string): ActivityType[] {
+/** Custom activity types ("custom:<id>") a league had turned off at instant `at`. */
+export function customOffAt(history: readonly RulesChange[], at: number): ReadonlySet<string> {
+  return new Set(latestAt(history, at)?.disabled.filter((t) => t.startsWith(CUSTOM_PREFIX)) ?? []);
+}
+
+export function parseDisabled(json: string): string[] {
   try {
     const v = JSON.parse(json);
-    return Array.isArray(v) ? v.filter(isActivityType) : [];
+    return Array.isArray(v)
+      ? v.filter((t): t is string => isActivityType(t) || (typeof t === "string" && t.startsWith(CUSTOM_PREFIX)))
+      : [];
   } catch {
     return [];
   }

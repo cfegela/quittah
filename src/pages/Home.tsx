@@ -112,6 +112,13 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
         ))}
 
         {me.leagues
+          .map((l) => ({
+            ...l,
+            // Custom activities the league counts, plus any already logged on this day so they can be undone.
+            customActivities: l.customActivities.filter(
+              (a) => !l.customOff.includes(a.type) || (day.counts[a.type] ?? 0) > 0,
+            ),
+          }))
           .filter((l) => l.customActivities.length > 0)
           .map((l) => (
             <section key={l.id} className="activity-group custom" aria-label={`${l.name} activities`}>

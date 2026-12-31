@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_ACTIVITY_TYPES, countedAt, localMidnightUtc, parseDisabled } from "../shared/leagueRules";
+import { ALL_ACTIVITY_TYPES, countedAt, customOffAt, localMidnightUtc, parseDisabled } from "../shared/leagueRules";
 import { dayPoints } from "../shared/rules";
 import { summarizeWeek } from "../shared/week";
 
@@ -54,5 +54,24 @@ describe("localMidnightUtc", () => {
     expect(new Date(localMidnightUtc("2026-12-28", "America/New_York")).toISOString()).toBe("2026-12-28T05:00:00.000Z");
     expect(new Date(localMidnightUtc("2026-07-06", "America/New_York")).toISOString()).toBe("2026-07-06T04:00:00.000Z");
     expect(new Date(localMidnightUtc("2026-12-28", "Asia/Kolkata")).toISOString()).toBe("2026-12-27T18:30:00.000Z");
+  });
+});
+
+describe("custom activities in a league's rules", () => {
+  const history = [
+    { effectiveAt: 100, disabled: ["drink", "custom:a"] },
+    { effectiveAt: 200, disabled: ["custom:b"] },
+  ];
+  it("tracks which custom activities were off at each point", () => {
+    expect([...customOffAt(history, 50)]).toEqual([]);
+    expect([...customOffAt(history, 150)]).toEqual(["custom:a"]);
+    expect([...customOffAt(history, 250)]).toEqual(["custom:b"]);
+  });
+  it("leaves custom types out of the built-in activities that count", () => {
+    expect(countedAt(history, 150).has("drink")).toBe(false);
+    expect(countedAt(history, 250).has("drink")).toBe(true);
+  });
+  it("keeps custom types when parsing stored rules", () => {
+    expect(parseDisabled('["drink","custom:x","bogus"]')).toEqual(["drink", "custom:x"]);
   });
 });

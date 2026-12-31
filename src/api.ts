@@ -29,6 +29,8 @@ export interface Me {
     seasonEnded: boolean;
     /** Custom activities you can log for this league. They count only in its score. */
     customActivities: CustomActivity[];
+    /** Custom activity types this league has turned off. */
+    customOff: string[];
   }[];
 }
 
@@ -52,6 +54,8 @@ export interface LeagueView {
   };
   activities: { type: ActivityType; counted: boolean }[];
   customActivities: CustomActivity[];
+  /** Custom activity types the league has turned off. */
+  customOff: string[];
   standings: {
     userId: string;
     name: string;
@@ -96,7 +100,8 @@ export const api = {
   removeEntry: (date: string, type: string) => request<Me>("POST", "/entries/remove", { date, type }),
   createLeague: (name: string) => request<{ id: string }>("POST", "/leagues", { name }),
   league: (id: string) => request<LeagueView>("GET", `/leagues/${encodeURIComponent(id)}`),
-  setLeagueActivities: (id: string, counted: ActivityType[]) =>
+  /** `counted` lists built-in types and custom ones ("custom:<id>") that count; the rest are turned off. */
+  setLeagueActivities: (id: string, counted: string[]) =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/activities`, { counted }),
   addCustomActivity: (id: string, activity: CustomActivityInput) =>
     request<{ ok: true; id: string }>("POST", `/leagues/${encodeURIComponent(id)}/custom-activities`, activity),

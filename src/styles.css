@@ -294,6 +294,8 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .rule-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
 .rule-list li:first-child .rule-row { border-top: 0; }
 .rule-row.editable { cursor: pointer; }
+/* A custom activity row: the checkbox, flag and text toggle it; Edit and Delete sit to the right. */
+.rule-toggle { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
 .rule-row.off .activity-emoji, .rule-row.off .activity-tile, .rule-row.off .rule-text { opacity: 0.45; }
 .rule-row input { width: 20px; height: 20px; flex: none; accent-color: var(--gold); margin: 0; }
 .rule-row input:disabled { cursor: default; }

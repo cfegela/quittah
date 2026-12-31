@@ -167,15 +167,17 @@ export function runningTotal(
     countedFor?: (weekStart: string) => ReadonlySet<ActivityType> | undefined;
     window?: DateWindow;
     custom?: readonly CustomActivity[];
+    /** The custom activities that count for a week, when the league turned some off. Defaults to `custom`. */
+    customFor?: (weekStart: string) => readonly CustomActivity[];
   } = {},
 ): number {
-  const { countedFor, window, custom } = opts;
+  const { countedFor, window, custom, customFor } = opts;
   const from = window && window.from > data.startDate ? window.from : data.startDate;
   const last = window && window.to < now.date ? window.to : now.date;
   if (from > last) return 0;
   let total = 0;
   for (let w = weekStart(from); w <= last; w = addDays(w, 7)) {
-    const { days } = summarizeWeek(w, data, now, countedFor?.(w), custom);
+    const { days } = summarizeWeek(w, data, now, countedFor?.(w), customFor ? customFor(w) : custom);
     total += WEEKLY_START_POINTS;
     for (const d of days) if (d.date >= from && d.date <= last) total += d.points;
   }

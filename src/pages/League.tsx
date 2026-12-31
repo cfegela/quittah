@@ -323,9 +323,13 @@ function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: strin
 
 /** Which activities count in this league. Only shown to commissioners and co-commissioners. */
 function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => Promise<void> }) {
-  const [counted, setCounted] = useState<Set<ActivityType>>(
-    () => new Set(view.activities.filter((a) => a.counted).map((a) => a.type)),
-  );
+  // Built-in and custom ("custom:<id>") activities that count in this league right now.
+  const countedNow = (v: LeagueView) =>
+    new Set<string>([
+      ...v.activities.filter((a) => a.counted).map((a) => a.type),
+      ...v.customActivities.filter((a) => !v.customOff.includes(a.type)).map((a) => a.type),
+    ]);
+  const [counted, setCounted] = useState<Set<string>>(() => countedNow(view));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // undefined: closed; null: adding a new one; an activity: editing it.
@@ -348,10 +352,10 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
 
   // Pick up changes made by another commissioner.
   useEffect(() => {
-    setCounted(new Set(view.activities.filter((a) => a.counted).map((a) => a.type)));
-  }, [view.activities]);
+    setCounted(countedNow(view));
+  }, [view.activities, view.customActivities, view.customOff]);
 
-  async function toggle(type: ActivityType) {
+  async function toggle(type: string) {
     const next = new Set(counted);
     if (next.has(type)) next.delete(type);
     else next.add(type);
@@ -409,31 +413,44 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
         <div className="activity-group custom">
           <h3 className="group-label">Custom</h3>
           <ul className="rule-list">
-            {view.customActivities.map((a) => (
-              <li key={a.id}>
-                <div className="rule-row">
-                  <span className="activity-tile"><Flag category={categoryOf(a)} /></span>
-                  <span className="rule-text">
-                    <span className="activity-label">{a.label}</span>
-                    <span className="activity-rule">{describeCustom(a)}</span>
-                  </span>
-                  <button
-                    className="btn btn-ghost btn-small rule-edit"
-                    disabled={deleting !== null}
-                    onClick={() => setModal(a)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="btn btn-ghost btn-small danger rule-delete"
-                    disabled={deleting !== null}
-                    onClick={() => removeCustom(a)}
-                  >
-                    {deleting === a.id ? "…" : "Delete"}
-                  </button>
-                </div>
-              </li>
-            ))}
+            {view.customActivities.map((a) => {
+              const on = counted.has(a.type);
+              const last = on && counted.size === 1;
+              return (
+                <li key={a.id}>
+                  <div className={`rule-row ${on ? "" : "off"}`}>
+                    <label className="rule-toggle">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        disabled={saving || last}
+                        title={last ? "A league needs at least one activity" : undefined}
+                        onChange={() => toggle(a.type)}
+                      />
+                      <span className="activity-tile" aria-hidden="true"><Flag category={categoryOf(a)} /></span>
+                      <span className="rule-text">
+                        <span className="activity-label">{a.label}</span>
+                        <span className="activity-rule">{describeCustom(a)}</span>
+                      </span>
+                    </label>
+                    <button
+                      className="btn btn-ghost btn-small rule-edit"
+                      disabled={deleting !== null}
+                      onClick={() => setModal(a)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="btn btn-ghost btn-small danger rule-delete"
+                      disabled={deleting !== null}
+                      onClick={() => removeCustom(a)}
+                    >
+                      {deleting === a.id ? "…" : "Delete"}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
