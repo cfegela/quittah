@@ -292,6 +292,8 @@ describe("custom activity form choices", () => {
     expect(rule({ category: "negative" })).toBe("−50 each");
     expect(rule({ category: "moderation", points: 25 })).toBe("+25 first of the day, −25 after");
     expect(rule({ points: 25, increment: "halfHour", limit: "twoHours" })).toBe("+25 per 30 min, up to 2 hrs");
+    expect(rule({ points: 25, increment: "halfHour", limit: "threeHours" })).toBe("+25 per 30 min, up to 3 hrs");
+    expect(rule({ limit: "twice" })).toBe("+50 each, up to 2 a day");
     expect(rule({ increment: "halfHour", limit: "oneHour" })).toBe("+50 per 30 min, up to 1 hr");
     expect(rule({ points: 100, limit: "once" })).toBe("+100, once a day");
     expect(rule({ category: "negative", increment: "halfHour" })).toBe("−50 per 30 min");
@@ -301,13 +303,16 @@ describe("custom activity form choices", () => {
     expect(limitAllowed("moderation", "each", "once")).toBe(false);
     expect(limitAllowed("positive", "halfHour", "once")).toBe(false);
     expect(limitAllowed("positive", "each", "twoHours")).toBe(false);
+    expect(limitAllowed("moderation", "each", "twice")).toBe(true);
+    expect(limitAllowed("positive", "halfHour", "twice")).toBe(false);
+    expect(limitAllowed("positive", "each", "threeHours")).toBe(false);
     expect(fromChoices({ ...base, category: "moderation", increment: "each", limit: "once" }).dailyMax).toBeNull();
   });
 
   it("round-trips every valid combination for editing", () => {
     for (const category of ["negative", "moderation", "positive"] as const) {
       for (const increment of ["each", "halfHour"] as const) {
-        for (const limit of ["none", "once", "oneHour", "twoHours"] as const) {
+        for (const limit of ["none", "once", "twice", "oneHour", "twoHours", "threeHours"] as const) {
           if (!limitAllowed(category, increment, limit)) continue;
           const c = { ...base, category, increment, limit };
           expect(toChoices(fromChoices(c))).toEqual(c);

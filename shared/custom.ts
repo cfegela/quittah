@@ -65,7 +65,7 @@ const formatHours = (h: number) => (h === 1 ? "1 hr" : `${h} hrs`);
 
 export type CustomCategory = "negative" | "moderation" | "positive";
 export type CustomIncrement = "each" | "halfHour";
-export type CustomLimit = "none" | "once" | "oneHour" | "twoHours";
+export type CustomLimit = "none" | "once" | "twice" | "oneHour" | "twoHours" | "threeHours";
 
 export const CATEGORY_CHOICES: { value: CustomCategory; label: string; hint: string }[] = [
   { value: "negative", label: "Cut back", hint: "Costs points every time" },
@@ -77,15 +77,18 @@ export const INCREMENT_CHOICES: { value: CustomIncrement; label: string }[] = [
   { value: "each", label: "Each time" },
   { value: "halfHour", label: "Per 30 min" },
 ];
+// Shown as a 2-column grid: counts down the left, hours down the right.
 export const LIMIT_CHOICES: { value: CustomLimit; label: string }[] = [
   { value: "none", label: "No limit" },
-  { value: "once", label: "1x/day" },
   { value: "oneHour", label: "1 hr/day" },
+  { value: "once", label: "1x/day" },
   { value: "twoHours", label: "2 hrs/day" },
+  { value: "twice", label: "2x/day" },
+  { value: "threeHours", label: "3 hrs/day" },
 ];
 
 const UNIT = { each: "time", halfHour: "30 min" } as const;
-const LIMIT_MAX: Record<CustomLimit, number | null> = { none: null, once: 1, oneHour: 2, twoHours: 4 };
+const LIMIT_MAX: Record<CustomLimit, number | null> = { none: null, once: 1, twice: 2, oneHour: 2, twoHours: 4, threeHours: 6 };
 
 export interface CustomChoices {
   label: string;
@@ -96,12 +99,13 @@ export interface CustomChoices {
 }
 
 /**
- * Which limits fit the other choices: 1x/day goes with "each time" (and not "In moderation", which
- * needs an "after"), and the time limits go with "per 30 min".
+ * Which limits fit the other choices: 1x/day and 2x/day go with "each time" (1x/day not with "In moderation",
+ * which needs an "after"), and the time limits go with "per 30 min".
  */
 export function limitAllowed(category: CustomCategory, increment: CustomIncrement, limit: CustomLimit): boolean {
   if (limit === "none") return true;
   if (limit === "once") return increment === "each" && category !== "moderation";
+  if (limit === "twice") return increment === "each";
   return increment === "halfHour";
 }
 
@@ -126,8 +130,9 @@ export function toChoices(a: CustomActivityInput): CustomChoices {
   const increment: CustomIncrement = a.unit === UNIT.halfHour ? "halfHour" : "each";
   let limit: CustomLimit = "none";
   if (a.dailyMax !== null) {
-    if (increment === "halfHour") limit = a.dailyMax <= 2 ? "oneHour" : "twoHours";
+    if (increment === "halfHour") limit = a.dailyMax <= 2 ? "oneHour" : a.dailyMax <= 4 ? "twoHours" : "threeHours";
     else if (a.dailyMax === 1 && category !== "moderation") limit = "once";
+    else if (a.dailyMax === 2) limit = "twice";
   }
   return { label: a.label, category, points, increment, limit };
 }
