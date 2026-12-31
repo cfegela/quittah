@@ -50,7 +50,7 @@ export function Home({ me, setMe, league }: { me: Me; setMe: (m: Me) => void; le
             {league ? (
               <>
                 <div className="score-label">
-                  <span className="score-league">{league.name}</span> · Season {league.season.number}
+                  {league.name} · Season {league.season.number}
                 </div>
                 <div className={`score-big ${league.score < 0 ? "neg" : ""}`}>{league.score.toLocaleString()}</div>
               </>
