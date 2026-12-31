@@ -343,7 +343,7 @@ function Leagues({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
                   {l.current ? (
                     <span className="current-badge">Current</span>
                   ) : (
-                    <button className="btn btn-ghost btn-small" disabled={switching !== null} onClick={() => select(l.id)}>
+                    <button className="btn btn-ghost btn-small select-league" disabled={switching !== null} onClick={() => select(l.id)}>
                       {switching === l.id ? "…" : "Select"}
                     </button>
                   )}
