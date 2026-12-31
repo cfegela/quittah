@@ -127,6 +127,8 @@ export const api = {
   setMemberRole: (id: string, memberId: string, role: "co" | "member") =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}`, { role }),
   leaveLeague: (id: string) => request<{ ok: true }>("POST", `/leagues/${encodeURIComponent(id)}/leave`),
+  /** Commissioner only: delete the league for everyone. */
+  deleteLeague: (id: string) => request<{ ok: true }>("DELETE", `/leagues/${encodeURIComponent(id)}`),
   invite: (code: string) => request<InviteView>("GET", `/invites/${encodeURIComponent(code)}`),
   joinInvite: (code: string) => request<{ id: string }>("POST", `/invites/${encodeURIComponent(code)}/join`),
   logout: () => fetch("/auth/logout", { method: "POST", credentials: "same-origin" }),

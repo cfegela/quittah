@@ -60,11 +60,20 @@ h2 { font-size: 1.1rem; letter-spacing: 0.01em; }
 }
 .avatar-link { display: flex; border-radius: 50%; outline-offset: 3px; }
 .topnav { display: flex; align-items: center; gap: 10px; min-width: 0; }
-/* Picks which league's season score Home shows; only there when you're in more than one. */
+/* Picks which league's season score Home shows; only there when you're in more than one. A native select,
+   so phones show their own picker, styled as a pill with a gold chevron. */
 .league-picker {
-  max-width: 44vw; min-width: 0; padding: 7px 28px 7px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 800;
-  background-color: var(--card); border: 1px solid var(--line); color: var(--text); text-overflow: ellipsis;
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  max-width: 46vw; min-width: 0; height: 36px; padding: 0 34px 0 14px; border-radius: 999px;
+  font: inherit; font-size: 0.85rem; font-weight: 900; letter-spacing: 0.01em; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--card-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffc53d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 14px 14px;
+  border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
+.league-picker:hover { border-color: rgba(255, 197, 61, 0.6); }
+.league-picker:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-color: var(--gold); }
+.league-picker option { background: var(--card); color: var(--text); font-weight: 700; }
 
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .card {
@@ -470,3 +479,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .past-champ { margin-left: auto; color: var(--gold); font-size: 0.9rem; text-align: right; }
 .past-board { margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { .past-seasons summary::after { transition: none; } }
+
+/* Leave League and, for the commissioner, Delete League, side by side at the bottom of the league page. */
+.league-exit { display: flex; flex-wrap: wrap; gap: 10px; }
+.delete-league { border-color: rgba(255, 122, 122, 0.55); }

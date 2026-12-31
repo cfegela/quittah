@@ -924,6 +924,26 @@ api.get("/leagues/:id/ws", async (c) => {
   return c.env.LEAGUE_ROOM.get(c.env.LEAGUE_ROOM.idFromName(leagueId)).fetch(c.req.raw);
 });
 
+// The commissioner can delete the league for everyone: its board, seasons, rules, and custom activities, along
+// with entries logged for those custom activities (they count nowhere else). Players' other logs are kept.
+api.delete("/leagues/:id", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  if ((await roleIn(c.env, leagueId, userId)) !== "commissioner") {
+    return c.json({ error: "Only the commissioner can delete the league." }, 403);
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      "DELETE FROM entries WHERE type IN (SELECT 'custom:' || id FROM league_activities WHERE league_id = ?)",
+    ).bind(leagueId),
+    // Members, rule changes, custom activities, and past seasons cascade from the league row.
+    c.env.DB.prepare("DELETE FROM leagues WHERE id = ?").bind(leagueId),
+  ]);
+  // Open boards refresh and find the league gone.
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  return c.json({ ok: true });
+});
+
 api.post("/leagues/:id/leave", async (c) => {
   const userId = c.get("userId");
   const leagueId = c.req.param("id");

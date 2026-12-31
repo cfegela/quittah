@@ -36,7 +36,11 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
       setView(await api.league(id));
       setError(null);
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 404 ? "League not found." : "Could not load the leaderboard.");
+      setError(
+        e instanceof ApiError && e.status === 404
+          ? "This league doesn't exist any more, or you're not in it."
+          : "Could not load the leaderboard.",
+      );
     }
   }, [id]);
 
@@ -72,6 +76,23 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // User cancelled the share sheet.
+    }
+  }
+
+  async function deleteLeague() {
+    const players = view!.standings.length;
+    const ok = confirm(
+      `Delete ${view!.league.name} for everyone? Its leaderboard, past seasons, and custom activities are removed for ` +
+        `${players === 1 ? "you" : `all ${players} players`}, along with anything logged for those custom activities. ` +
+        "This can't be undone.",
+    );
+    if (!ok) return;
+    try {
+      await api.deleteLeague(id);
+      await onLeft();
+      navigate("/");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Could not delete the league");
     }
   }
 
@@ -141,7 +162,12 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
         </div>
       </section>
 
-      <button className="btn btn-ghost danger" onClick={leave}>Leave league</button>
+      <div className="league-exit">
+        <button className="btn btn-ghost danger" onClick={leave}>Leave League</button>
+        {view.league.myRole === "commissioner" && (
+          <button className="btn btn-ghost danger delete-league" onClick={deleteLeague}>Delete League</button>
+        )}
+      </div>
     </div>
   );
 }
