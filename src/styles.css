@@ -319,7 +319,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .role-add:hover:not(:disabled) { color: var(--gold); border-color: rgba(255, 197, 61, 0.5); }
 .role-add:disabled { cursor: default; opacity: 0.5; }
 .btn-small { padding: 6px 12px; font-size: 0.8rem; }
-.league-manage { flex: none; }
+.league-view { flex: none; }
 .invite { display: flex; gap: 10px; margin-top: 10px; }
 .invite input { flex: 1; font-size: 0.85rem; }
 
