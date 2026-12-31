@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { ACTIVITIES, WEEKLY_START_POINTS } from "../../shared/rules";
+import { ACTIVITIES } from "../../shared/rules";
 import { ActivityIcon, ExtraIcon } from "../ActivityIcon";
 import { api, type Me } from "../api";
 import { Avatar } from "../App";
@@ -95,7 +95,6 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
       <section className="card">
         <h2>How Scoring Works</h2>
         <ul className="rules">
-          <li>Your score is a running total. Every Monday at 12:00am you get <strong>{WEEKLY_START_POINTS}</strong> more points.</li>
           {ACTIVITIES.map((a) => (
             <li key={a.type} className={`rule-item ${a.group}`}><ActivityIcon type={a.type} /> <strong>{a.label}:</strong> {a.rule}<span className="rule-about">{a.about}</span></li>
           ))}
