@@ -16,12 +16,12 @@ A gamified harm reduction app. Players get 500 points every Monday on top of the
 | THC, each use after | −50 each | none |
 | Chores & Adulting, per 30 min | +25 | 2 (1 hour) |
 | Eat Salad | +50 | 1 |
-| Exercise, per 30 min | +25 | 4 (2 hours) |
+| Physical Exercise, per 30 min | +25 | 4 (2 hours) |
 | Hobbies, per 30 min | +25 | 4 (2 hours) |
 | Read Books, per 30 min | +25 | 4 (2 hours) |
 | Sexual Activity | +50 | 1 |
 | Sleep 8 Hours | +50 | 1 |
-| Health & Wellbeing | +50 | 1 |
+| Healthcare & Wellbeing | +50 | 1 |
 
 - Weeks run Monday 00:00:00 to Sunday 23:59:59 in each player's own timezone.
 - Players can log today or yesterday: each day stays editable until midnight at the end of the next day, then locks. There is no penalty for a day left blank; reminder emails nudge players instead.

@@ -59,7 +59,7 @@ const PATHS: Record<ActivityType, ReactNode> = {
   ),
   sex: <path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z" />,
   sleep: <path d="M20.5 14A8.5 8.5 0 1 1 10 3.5a6.5 6.5 0 0 0 10.5 10.5z" />,
-  // Health & Wellbeing (stored as "meds"): a medical cross, broader than a pill.
+  // Healthcare & Wellbeing (stored as "meds"): a medical cross, broader than a pill.
   meds: <path d="M9 3.5h6v5.5h5.5v6H15v5.5H9V15H3.5V9H9z" />,
   // Chores & Adulting: a checklist.
   chores: (

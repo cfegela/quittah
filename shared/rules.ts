@@ -45,9 +45,9 @@ const ACTIVITY_LIST: ActivityDef[] = [
   // In moderation: the first of the day earns points, every one after costs them.
   { type: "thc", group: "moderation", label: "THC", unit: "use", emoji: "🌿", dailyMax: null, rule: "+50 first of the day, −50 after" },
   { type: "wine", group: "moderation", label: "Red Wine", unit: "glass", emoji: "🍷", dailyMax: null, rule: "+50 first glass of the day, −50 after" },
-  { type: "exercise", group: "positive", label: "Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
+  { type: "exercise", group: "positive", label: "Physical Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
   { type: "reading", group: "positive", label: "Read Books", unit: "30 min", emoji: "📚", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs" },
-  { type: "meds", group: "positive", label: "Health & Wellbeing", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day" },
+  { type: "meds", group: "positive", label: "Healthcare & Wellbeing", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day" },
   { type: "sleep", group: "positive", label: "Sleep 8 Hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day" },
   { type: "salad", group: "positive", label: "Eat Salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+50, once a day" },
   { type: "chores", group: "positive", label: "Chores & Adulting", unit: "30 min", emoji: "🧹", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr" },
