@@ -237,6 +237,8 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .activity-text { flex: 1; min-width: 0; }
 .activity-label { font-weight: 800; }
 .activity-rule { font-size: 0.8rem; color: var(--muted); }
+/* Short descriptions wrap into even lines, so none ends with a lone word. */
+.rule-about, .rule-points, .activity-rule, .choice-hint { text-wrap: balance; }
 /* Counter: one dark pill holding −, the count and +. */
 .counter { display: flex; align-items: center; flex: none; border-radius: 999px; background: var(--bg); }
 .count { min-width: 1.9rem; text-align: center; font-weight: 900; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
