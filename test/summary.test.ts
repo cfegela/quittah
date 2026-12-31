@@ -90,7 +90,7 @@ describe("summary email", () => {
 
   it("escapes league names and links its own unsubscribe", () => {
     const mail = summaryEmail({ name: "Sam Lee", email: "sam@example.com", unsubscribe_token: "a".repeat(32) }, facts, "A good week.\n\nThis week, try: rest.");
-    expect(mail.subject).toBe("Your Quittah week: Dec 28 – Jan 3");
+    expect(mail.subject).toBe("Your Week As A Quittah: Dec 28 – Jan 3");
     expect(mail.html).toContain("&#60;b&#62;Crew&#60;/b&#62;");
     expect(mail.html).not.toContain("<b>Crew</b>");
     expect(mail.text).toContain("Hi Sam,");

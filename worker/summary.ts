@@ -222,7 +222,7 @@ export function summaryEmail(
   const first = user.name.trim().split(/\s+/)[0] || "there";
   const unsubscribe = `${SITE}/email/unsubscribe-summary?t=${user.unsubscribe_token}`;
   const range = formatRange(facts.weekStart, facts.weekEnd);
-  const subject = `Your Quittah week: ${range}`;
+  const subject = `Your Week As A Quittah: ${range}`;
   const paragraphs = summary.split(/\n\s*\n|\n/).map((p) => p.trim()).filter(Boolean);
   const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
   const stats: [string, string][] = [
@@ -269,7 +269,7 @@ Turn off weekly summaries: ${unsubscribe}`;
         <tr><td style="padding:8px 0 20px">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #3a3566;border-bottom:1px solid #3a3566">${statRows}</table>
         </td></tr>
-        <tr><td>
+        <tr><td align="center" style="text-align:center">
           <a href="${SITE}/" style="display:inline-block;background:#ffc53d;color:#2a1300;font-weight:800;text-decoration:none;padding:12px 22px;border-radius:999px">Open Quittah</a>
         </td></tr>
       </table>
