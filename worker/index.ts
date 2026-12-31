@@ -18,6 +18,7 @@ import {
 } from "../shared/week";
 import { authRoutes, clearSessionCookie, deleteStaleSessions, getSessionUserId } from "./auth";
 import { createLeague } from "./leagues";
+import { finalizeDue, rolloverDue, seasonFor, seasonWindow, withRanks, type Season, type Standing } from "../shared/season";
 import type { AppEnv, Env } from "./env";
 import { emailRoutes, localClock, sendDueReminders } from "./reminders";
 import { aiSummary, dueWeeklySummary, fallbackSummary, summaryEmail, weekFacts, type WeekFacts } from "./summary";
@@ -99,6 +100,7 @@ interface PlayerScore {
  * Score one player. With a league's rule history, only that league's activities count:
  * this week uses the current rules, each past week the rules in effect when it ended for this player
  * (or when the season ended, if that came first). With a season, the total counts only its days.
+ * An open-ended season's window ends on "9999-12-31".
  */
 function scorePlayer(
   user: UserRow,
@@ -123,7 +125,7 @@ function scorePlayer(
   // Each week is scored with the league's rules as they stood when it ended (or now, for this week).
   const cutoffFor = (start: string) => {
     let cutoff = Math.min(at.getTime(), localMidnightUtc(addDays(start, 7), tz) - 1);
-    if (season) cutoff = Math.min(cutoff, localMidnightUtc(addDays(season.to, 1), tz) - 1);
+    if (season && season.to < "9999-12-31") cutoff = Math.min(cutoff, localMidnightUtc(addDays(season.to, 1), tz) - 1);
     return cutoff;
   };
   const countedFor = (start: string) => (rules ? countedAt(rules, cutoffFor(start)) : undefined);
@@ -244,7 +246,7 @@ async function loadUser(env: Env, userId: string): Promise<UserRow> {
 
 async function meState(env: Env, userId: string) {
   const at = new Date();
-  const [userRes, entriesRes, checkinsRes, leaguesRes, rulesRes, customRes] = await env.DB.batch([
+  const [userRes, entriesRes, checkinsRes, leaguesRes, rulesRes, customRes, previousRes] = await env.DB.batch([
     env.DB.prepare(
       `SELECT id, COALESCE(display_name, name) AS name, name AS google_name, display_name, email,
               timezone, start_date, reminders_enabled, weekly_summary_enabled
@@ -253,7 +255,7 @@ async function meState(env: Env, userId: string) {
     env.DB.prepare("SELECT user_id, date, type FROM entries WHERE user_id = ?").bind(userId),
     env.DB.prepare("SELECT user_id, date FROM checkins WHERE user_id = ?").bind(userId),
     env.DB.prepare(
-      `SELECT l.id, l.name, l.season_start, l.season_end, l.season_keeps_scores,
+      `SELECT l.id, l.name, l.season_number, l.season_start, l.season_end,
               (SELECT COUNT(*) FROM league_members x WHERE x.league_id = l.id) AS member_count
        FROM leagues l JOIN league_members m ON m.league_id = l.id
        WHERE m.user_id = ? ORDER BY m.joined_at`,
@@ -266,7 +268,16 @@ async function meState(env: Env, userId: string) {
       `SELECT ${CUSTOM_COLUMNS} FROM league_activities a
        JOIN league_members m ON m.league_id = a.league_id WHERE m.user_id = ? ORDER BY a.label`,
     ).bind(userId),
+    // Each league's last finished season, for the hours when one has just rolled over.
+    env.DB.prepare(
+      `SELECT s.league_id, s.number, s.start_date, s.end_date FROM league_seasons s
+       JOIN league_members m ON m.league_id = s.league_id AND m.user_id = ?
+       WHERE s.number = (SELECT MAX(x.number) FROM league_seasons x WHERE x.league_id = s.league_id)`,
+    ).bind(userId),
   ]);
+  const previous = new Map(
+    (previousRes.results as unknown as ArchivedRow[]).map((r) => [r.league_id, archivedSeason(r)] as const),
+  );
   const rules = groupRules(rulesRes.results as unknown as RuleRow[]);
   const custom = groupCustom(customRes.results as unknown as CustomRow[]);
   const myLeagues = leaguesRes.results as (LeagueSeasonRow & { id: string; name: string; member_count: number })[];
@@ -294,20 +305,19 @@ async function meState(env: Env, userId: string) {
     today: score.now.date,
     yesterdayOpen: user.start_date !== null && yesterday >= user.start_date && canLog(yesterday, score.now),
     yesterday: [...score.week.days, ...score.lastWeekSummary.days].find((d) => d.date === yesterday)!,
-    total: score.total,
     week: score.week,
     activities,
     leagues: myLeagues.map(
       (l) => {
-        const season = seasonOf(l);
+        const season = seasonFor(storedSeason(l), previous.get(l.id) ?? null, score.now.date);
         const c = custom.get(l.id);
         return {
           id: l.id,
           name: l.name,
           memberCount: l.member_count,
-          // Your score under this league's rules and custom activities, for its season if it has one.
-          score: scorePlayer(user, entries, checkins, at, rules.get(l.id) ?? [], scoringWindow(season), c?.all).total,
-          seasonEnded: season ? score.now.date > season.to : false,
+          season,
+          // Your score this season, under this league's rules and custom activities.
+          score: scorePlayer(user, entries, checkins, at, rules.get(l.id) ?? [], seasonWindow(season), c?.all).total,
           // Custom activities you can log for this league, and which of them it has turned off.
           customActivities: c?.active ?? [],
           customOff: [...customOffAt(rules.get(l.id) ?? [], at.getTime())],
@@ -361,6 +371,13 @@ api.delete("/me", async (c) => {
     ).bind(userId),
     // ...and delete the ones nobody else is in.
     c.env.DB.prepare("DELETE FROM leagues WHERE owner_id = ?").bind(userId),
+    // Past seasons' saved standings keep names, so take this player out of them.
+    c.env.DB.prepare(
+      `UPDATE league_seasons SET standings = (
+         SELECT json_group_array(json(value)) FROM json_each(league_seasons.standings)
+         WHERE json_extract(value, '$.userId') != ?1)
+       WHERE standings IS NOT NULL AND instr(standings, ?1) > 0`,
+    ).bind(userId),
     // Sessions, entries, check-ins and memberships cascade from the user row.
     c.env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
   ]);
@@ -536,26 +553,46 @@ async function roleIn(env: Env, leagueId: string, userId: string): Promise<Leagu
 const canManage = (role: LeagueRole | null) => role === "commissioner" || role === "co";
 
 interface LeagueSeasonRow {
+  season_number: number;
   season_start: string | null;
   season_end: string | null;
-  season_keeps_scores: number;
 }
 
-interface Season extends DateWindow {
-  /** The season keeps all-time running totals rather than counting only its own days. */
-  keepsScores: boolean;
+/** The league's current season, as stored. It may have ended already for players past its end date. */
+function storedSeason(row: LeagueSeasonRow): Season {
+  return { number: row.season_number, start: row.season_start, end: row.season_end };
 }
 
-function seasonOf(row: LeagueSeasonRow): Season | null {
-  return row.season_start && row.season_end
-    ? { from: row.season_start, to: row.season_end, keepsScores: row.season_keeps_scores === 1 }
-    : null;
+interface ArchivedRow {
+  league_id: string;
+  number: number;
+  start_date: string | null;
+  end_date: string;
+  standings?: string | null;
 }
 
-/** The days a season's scores count: all of them when it keeps scores, otherwise only its own. Standings freeze at its end either way. */
-function scoringWindow(season: Season | null): DateWindow | null {
-  if (!season) return null;
-  return { from: season.keepsScores ? "0000-01-01" : season.from, to: season.to };
+const archivedSeason = (r: ArchivedRow): Season => ({ number: r.number, start: r.start_date, end: r.end_date });
+
+async function lastArchivedSeason(env: Env, leagueId: string): Promise<Season | null> {
+  const row = await env.DB.prepare(
+    "SELECT league_id, number, start_date, end_date FROM league_seasons WHERE league_id = ? ORDER BY number DESC LIMIT 1",
+  )
+    .bind(leagueId)
+    .first<ArchivedRow>();
+  return row ? archivedSeason(row) : null;
+}
+
+/** Record that a season has ended: archive it and start the next one on the Monday after. Safe to repeat. */
+async function rolloverLeague(env: Env, leagueId: string, season: Season) {
+  if (!season.end) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO league_seasons (league_id, number, start_date, end_date) VALUES (?, ?, ?, ?)",
+    ).bind(leagueId, season.number, season.start, season.end),
+    env.DB.prepare(
+      "UPDATE leagues SET season_number = season_number + 1, season_start = ?, season_end = NULL WHERE id = ? AND season_number = ?",
+    ).bind(addDays(season.end, 1), leagueId, season.number),
+  ]);
 }
 
 const isRealDate = (d: unknown): d is string => typeof d === "string" && DATE_RE.test(d) && addDays(d, 0) === d;
@@ -587,18 +624,50 @@ api.get("/leagues/:id", async (c) => {
   const userId = c.get("userId");
   const leagueId = c.req.param("id");
   const league = await c.env.DB.prepare(
-    "SELECT id, name, owner_id, invite_code, season_start, season_end, season_keeps_scores FROM leagues WHERE id = ?",
+    "SELECT id, name, owner_id, invite_code, season_number, season_start, season_end FROM leagues WHERE id = ?",
   )
     .bind(leagueId)
     .first<LeagueSeasonRow & { id: string; name: string; owner_id: string; invite_code: string }>();
   const myRole = league ? await roleIn(c.env, leagueId, userId) : null;
   if (!league || !myRole) return c.json({ error: "League not found" }, 404);
-  const season = seasonOf(league);
 
   const at = new Date();
-  const { users, rules, custom, standings } = await leagueScores(c.env, league, at);
+  const [me, archivedRes] = await Promise.all([
+    loadUser(c.env, userId),
+    c.env.DB.prepare(
+      "SELECT league_id, number, start_date, end_date, standings FROM league_seasons WHERE league_id = ? ORDER BY number DESC",
+    )
+      .bind(leagueId)
+      .all<ArchivedRow>(),
+  ]);
+  const myToday = localNow(at, me.timezone ?? "UTC").date;
+  const archived = archivedRes.results;
+  const stored = storedSeason(league);
+  const season = seasonFor(stored, archived[0] ? archivedSeason(archived[0]) : null, myToday);
+  const { rules, custom, standings } = await leagueScores(c.env, league, at, season);
   const counted = countedAt(rules, at.getTime());
-  const myToday = localNow(at, users.find((u) => u.id === userId)?.timezone ?? "UTC").date;
+
+  // Finished seasons, newest first. One that just ended isn't final until its last Sunday locks, so its
+  // standings are worked out live until then.
+  const finished: Season[] = [
+    ...(season.number > stored.number ? [stored] : []),
+    ...archived.map(archivedSeason).filter((s) => s.number < season.number),
+  ];
+  const pastSeasons = await Promise.all(
+    finished.map(async (s) => {
+      const saved = archived.find((r) => r.number === s.number)?.standings;
+      const final = typeof saved === "string";
+      const results: Standing[] = final
+        ? (JSON.parse(saved) as Standing[])
+        : withRanks((await leagueScores(c.env, league, at, s)).standings).map(({ userId, name, score, rank }) => ({
+            userId,
+            name,
+            score,
+            rank,
+          }));
+      return { ...s, final, standings: results };
+    }),
+  );
 
   return c.json({
     league: {
@@ -607,11 +676,10 @@ api.get("/leagues/:id", async (c) => {
       inviteCode: league.invite_code,
       myRole,
       canManage: canManage(myRole),
-      // The current or most recent season. It has ended once its last day is over in your timezone.
-      season: season
-        ? { start: season.from, end: season.to, ended: myToday > season.to, keepsScores: season.keepsScores }
-        : null,
+      // The season you're in now (it changes at midnight in your timezone when one ends).
+      season,
     },
+    pastSeasons,
     activities: ACTIVITIES.map((a) => ({ type: a.type, counted: counted.has(a.type) })),
     customActivities: custom.active,
     // Custom activity types the league currently has turned off.
@@ -623,8 +691,9 @@ api.get("/leagues/:id", async (c) => {
 /** Every member's league score, best first. Totals only: individual activities stay private. */
 async function leagueScores(
   env: Env,
-  league: LeagueSeasonRow & { id: string; owner_id: string },
+  league: { id: string; owner_id: string },
   at: Date,
+  season: Season,
 ) {
   const leagueId = league.id;
   const [usersRes, entriesRes, checkinsRes, rulesRes, customRes] = await env.DB.batch([
@@ -652,10 +721,10 @@ async function leagueScores(
   const checkins = checkinsRes.results as unknown as CheckinRow[];
   const rules = groupRules(rulesRes.results as unknown as RuleRow[]).get(leagueId) ?? [];
   const users = usersRes.results as unknown as (UserRow & { role: string })[];
-  const season = seasonOf(league);
+  const window = seasonWindow(season);
   const standings = users
     .map((u) => {
-      const s = scorePlayer(u, entries, checkins, at, rules, scoringWindow(season), custom.all);
+      const s = scorePlayer(u, entries, checkins, at, rules, window, custom.all);
       const role: LeagueRole = u.id === league.owner_id ? "commissioner" : u.role === "co" ? "co" : "member";
       return { userId: u.id, name: u.name, role, score: s.total };
     })
@@ -663,39 +732,75 @@ async function leagueScores(
   return { users, rules, custom, standings };
 }
 
-// The commissioner sets the season's end date, at most three months after the season's start. During a
-// season this moves the end date; with no season running (never started, or the last one ended) it starts
-// a new season today, which either counts only its own days or keeps everyone's running totals.
+// The commissioner sets or clears the current season's end date (a Sunday, at most three months after the
+// season's start). Scores carry on as they are; when the end date passes, the next season starts on Monday.
 api.put("/leagues/:id/season", async (c) => {
   const userId = c.get("userId");
   const leagueId = c.req.param("id");
   if ((await roleIn(c.env, leagueId, userId)) !== "commissioner") {
     return c.json({ error: "Only the commissioner can set the season." }, 403);
   }
-  const body = await readJson<{ end: string; keepScores?: boolean }>(c);
-  if (!isRealDate(body.end)) return c.json({ error: "Invalid date" }, 400);
+  const body = await readJson<{ end: string | null }>(c);
+  if (body.end !== null && !isRealDate(body.end)) return c.json({ error: "Invalid date" }, 400);
   const [league, user] = await Promise.all([
-    c.env.DB.prepare("SELECT season_start, season_end, season_keeps_scores FROM leagues WHERE id = ?").bind(leagueId).first<LeagueSeasonRow>(),
+    c.env.DB.prepare("SELECT season_number, season_start, season_end FROM leagues WHERE id = ?")
+      .bind(leagueId)
+      .first<LeagueSeasonRow>(),
     loadUser(c.env, userId),
   ]);
   if (!league) return c.json({ error: "League not found" }, 404);
   const today = localNow(new Date(), user.timezone ?? "UTC").date;
-  if (body.end < today) return c.json({ error: "The season can't end before today." }, 400);
-  if (!isSunday(body.end)) return c.json({ error: "A season has to end on a Sunday." }, 400);
-  const current = seasonOf(league);
-  const running = current !== null && today <= current.to;
-  const start = running ? current.from : today;
-  if (body.end > seasonLatestEnd(start)) {
-    return c.json({ error: "A season can last up to 3 months from its start." }, 400);
+  let current = storedSeason(league);
+  // The season already ended where the commissioner is: record that first, then edit the new one.
+  if (current.end && today > current.end) {
+    await rolloverLeague(c.env, leagueId, current);
+    current = { number: current.number + 1, start: addDays(current.end, 1), end: null };
   }
-  // Moving the end date leaves the running season's scoring as it is.
-  const keepsScores = running ? current.keepsScores : body.keepScores === true;
-  await c.env.DB.prepare("UPDATE leagues SET season_start = ?, season_end = ?, season_keeps_scores = ? WHERE id = ?")
-    .bind(start, body.end, keepsScores ? 1 : 0, leagueId)
+  if (body.end !== null) {
+    if (body.end < today) return c.json({ error: "The season can't end before today." }, 400);
+    if (!isSunday(body.end)) return c.json({ error: "A season has to end on a Sunday." }, 400);
+    // Season 1 counts from the league's start, so its 3 months run from today instead.
+    if (body.end > seasonLatestEnd(current.start ?? today)) {
+      return c.json({ error: "A season can last up to 3 months from its start." }, 400);
+    }
+  }
+  await c.env.DB.prepare("UPDATE leagues SET season_end = ? WHERE id = ? AND season_number = ?")
+    .bind(body.end, leagueId, current.number)
     .run();
   c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
   return c.json({ ok: true });
 });
+
+/**
+ * Cron: record seasons that have ended everywhere (the next one starts Monday), and fix the final standings
+ * of finished seasons once their last Sunday can't be logged any more.
+ */
+async function rollSeasons(env: Env, at = new Date()): Promise<void> {
+  const now = at.getTime();
+  const due = await env.DB.prepare(
+    "SELECT id, season_number, season_start, season_end FROM leagues WHERE season_end IS NOT NULL",
+  ).all<LeagueSeasonRow & { id: string }>();
+  for (const l of due.results) {
+    if (l.season_end && rolloverDue(l.season_end, now)) {
+      await rolloverLeague(env, l.id, storedSeason(l));
+      await notifyLeague(env, l.id);
+    }
+  }
+  const pending = await env.DB.prepare(
+    `SELECT s.league_id, s.number, s.start_date, s.end_date, l.owner_id FROM league_seasons s
+     JOIN leagues l ON l.id = s.league_id WHERE s.standings IS NULL`,
+  ).all<ArchivedRow & { owner_id: string }>();
+  for (const r of pending.results) {
+    if (!finalizeDue(r.end_date, now)) continue;
+    const { standings } = await leagueScores(env, { id: r.league_id, owner_id: r.owner_id }, at, archivedSeason(r));
+    const final: Standing[] = withRanks(standings).map(({ userId, name, score, rank }) => ({ userId, name, score, rank }));
+    await env.DB.prepare(
+      "UPDATE league_seasons SET standings = ?, finalized_at = ? WHERE league_id = ? AND number = ? AND standings IS NULL",
+    )
+      .bind(JSON.stringify(final), now, r.league_id, r.number)
+      .run();
+  }
+}
 
 // Commissioners and co-commissioners choose which activities count in the league.
 api.put("/leagues/:id/activities", async (c) => {
@@ -885,7 +990,7 @@ async function weeklyFacts(env: Env, user: SummaryUser, weekStart: string, at: D
     env.DB.prepare("SELECT user_id, date, type FROM entries WHERE user_id = ?").bind(user.id),
     env.DB.prepare("SELECT user_id, date FROM checkins WHERE user_id = ?").bind(user.id),
     env.DB.prepare(
-      `SELECT l.id, l.name, l.owner_id, l.season_start, l.season_end, l.season_keeps_scores
+      `SELECT l.id, l.name, l.owner_id, l.season_number, l.season_start, l.season_end
        FROM leagues l JOIN league_members m ON m.league_id = l.id WHERE m.user_id = ? ORDER BY m.joined_at`,
     ).bind(user.id),
     env.DB.prepare(
@@ -905,21 +1010,26 @@ async function weeklyFacts(env: Env, user: SummaryUser, weekStart: string, at: D
   const customLabels = new Map(
     (customRes.results as unknown as CustomRow[]).map((r) => [customType(r.id), r.label] as const),
   );
+  // Each league as of the summarized week's last day: the season the player was in then, scored through Sunday.
+  const weekEnd = addDays(weekStart, 6);
   const leagues: WeekFacts["leagues"] = [];
   for (const l of leaguesRes.results as unknown as (LeagueSeasonRow & { id: string; name: string; owner_id: string })[]) {
-    const { standings } = await leagueScores(env, l, at);
+    const season = seasonFor(storedSeason(l), await lastArchivedSeason(env, l.id), weekEnd);
+    const upToSunday: Season = { ...season, end: season.end && season.end < weekEnd ? season.end : weekEnd };
+    const { standings } = await leagueScores(env, l, at, upToSunday);
     const mine = standings.find((s) => s.userId === user.id);
-    if (!mine || standings.length < 2) continue; // a rank in a league of one says nothing
-    leagues.push({ name: l.name, rank: rankOf(standings.map((s) => s.score), mine.score), of: standings.length });
+    if (!mine) continue;
+    leagues.push({
+      name: l.name,
+      season: season.number,
+      seasonEnded: season.end === weekEnd,
+      score: mine.score,
+      // A rank in a league of one says nothing.
+      rank: standings.length > 1 ? rankOf(standings.map((s) => s.score), mine.score) : null,
+      of: standings.length,
+    });
   }
-  return weekFacts({
-    data,
-    weekStart,
-    today,
-    customLabels,
-    runningTotal: scorePlayer(user, entries, checkins, at).total,
-    leagues,
-  });
+  return weekFacts({ data, weekStart, today, customLabels, leagues });
 }
 
 /** Write and send one player's weekly summary. Falls back to a plain recap if the AI is unavailable. */
@@ -1013,5 +1123,6 @@ export default {
     ctx.waitUntil(sendDueReminders(env));
     ctx.waitUntil(sendDueSummaries(env));
     ctx.waitUntil(deleteStaleSessions(env));
+    ctx.waitUntil(rollSeasons(env));
   },
 } satisfies ExportedHandler<Env>;

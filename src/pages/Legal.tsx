@@ -99,7 +99,10 @@ export function PrivacyPage() {
       <ul>
         <li>To sign you in and keep you signed in.</li>
         <li>To calculate your daily and weekly scores.</li>
-        <li>To show league leaderboards and keep them updated in real time.</li>
+        <li>
+          To show league leaderboards and keep them updated in real time, and to keep each finished season’s final
+          standings (players’ names and scores) on the league page. Deleting your account removes you from them.
+        </li>
         <li>
           To email you a reminder when a day isn’t logged yet: at 8:30pm if today isn’t logged, and at 9am if yesterday
           still isn’t logged. Reminders are on by default, go only to players who’ve been active in the

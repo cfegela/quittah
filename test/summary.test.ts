@@ -36,8 +36,7 @@ describe("weekFacts", () => {
     weekStart: "2026-12-28",
     today: "2027-01-04",
     customLabels: new Map([["custom:abc", "Walk the dog"]]),
-    runningTotal: 1234,
-    leagues: [{ name: "Book Club", rank: 2, of: 5 }],
+    leagues: [{ name: "Book Club", season: 2, seasonEnded: false, score: 1234, rank: 2, of: 5 }],
   });
 
   it("totals the week's activity points and compares with the week before", () => {
@@ -53,7 +52,7 @@ describe("weekFacts", () => {
   });
 
   it("has no week before for a player who just started", () => {
-    const fresh = weekFacts({ ...{ data: { ...data, startDate: "2026-12-28" } }, weekStart: "2026-12-28", today: "2027-01-04", customLabels: new Map(), runningTotal: 0, leagues: [] });
+    const fresh = weekFacts({ ...{ data: { ...data, startDate: "2026-12-28" } }, weekStart: "2026-12-28", today: "2027-01-04", customLabels: new Map(), leagues: [] });
     expect(fresh.previousPoints).toBeNull();
   });
 
@@ -80,8 +79,7 @@ describe("summary email", () => {
     weekStart: "2026-12-28",
     today: "2027-01-04",
     customLabels: new Map(),
-    runningTotal: 500,
-    leagues: [{ name: "<b>Crew</b>", rank: 1, of: 3 }],
+    leagues: [{ name: "<b>Crew</b>", season: 1, seasonEnded: true, score: 900, rank: 1, of: 3 }],
   });
 
   it("falls back to a plain recap", () => {
@@ -94,7 +92,7 @@ describe("summary email", () => {
     expect(mail.html).toContain("&#60;b&#62;Crew&#60;/b&#62;");
     expect(mail.html).not.toContain("<b>Crew</b>");
     expect(mail.text).toContain("Hi Sam,");
-    expect(mail.text).toContain("1st of 3");
+    expect(mail.text).toContain("<b>Crew</b> · Season 1 final: 900 · 1st of 3");
     expect(mail.headers["List-Unsubscribe"]).toContain("/email/unsubscribe-summary?t=");
   });
 });

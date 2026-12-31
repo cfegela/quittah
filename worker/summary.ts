@@ -30,8 +30,8 @@ export interface WeekFacts {
   activities: { label: string; group: string; count: number; points: number }[];
   /** League-only activities, by name. They count only in their league, so no points here. */
   leagueActivities: { label: string; count: number }[];
-  runningTotal: number;
-  leagues: { name: string; rank: number; of: number }[];
+  /** Each league, as of the week's last day: the season the player was in, their score in it, and their rank. */
+  leagues: { name: string; season: number; seasonEnded: boolean; score: number; rank: number | null; of: number }[];
 }
 
 /**
@@ -43,7 +43,6 @@ export function weekFacts(opts: {
   weekStart: string;
   today: string;
   customLabels: Map<string, string>;
-  runningTotal: number;
   leagues: WeekFacts["leagues"];
 }): WeekFacts {
   const { data, weekStart, today, customLabels } = opts;
@@ -84,7 +83,6 @@ export function weekFacts(opts: {
     days: week.days.map((d, i) => ({ day: DAY_NAMES[i], points: d.points, logged: d.checkedIn })),
     activities,
     leagueActivities,
-    runningTotal: opts.runningTotal,
     leagues: opts.leagues,
   };
 }
@@ -235,8 +233,11 @@ export function summaryEmail(
     ["Activity points", signed(facts.points)],
     ...(facts.previousPoints !== null ? ([["Week before", signed(facts.previousPoints)]] as [string, string][]) : []),
     ["Days logged", `${facts.daysLogged} of 7`],
-    ["Running total", facts.runningTotal.toLocaleString("en-US")],
-    ...facts.leagues.map((l): [string, string] => [shortName(l.name), `${ordinal(l.rank)} of ${l.of}`]),
+    // e.g. "Book Club · Season 2: 1,250 · 2nd of 5", or "… Season 1 final" when the season ended that Sunday.
+    ...facts.leagues.map((l): [string, string] => [
+      `${shortName(l.name)} · Season ${l.season}${l.seasonEnded ? " final" : ""}`,
+      `${l.score.toLocaleString("en-US")}${l.rank !== null ? ` · ${ordinal(l.rank)} of ${l.of}` : ""}`,
+    ]),
   ];
 
   const text = `Hi ${first},

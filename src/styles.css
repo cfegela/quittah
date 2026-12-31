@@ -59,6 +59,13 @@ h2 { font-size: 1.1rem; letter-spacing: 0.01em; }
   background: linear-gradient(135deg, var(--gold), var(--ember)); color: #2a1300;
 }
 .avatar-link { display: flex; border-radius: 50%; outline-offset: 3px; }
+.topnav { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* Picks which league's season score Home shows; only there when you're in more than one. */
+.league-picker {
+  max-width: 44vw; min-width: 0; padding: 7px 28px 7px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 800;
+  background-color: var(--card); border: 1px solid var(--line); color: var(--text); text-overflow: ellipsis;
+}
+.score-league { text-transform: none; letter-spacing: 0; font-weight: 900; color: var(--text); }
 
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .card {
@@ -396,7 +403,6 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 
 .season-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .season-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; }
-.season-scores { flex: 1 1 100%; }
 .season-winner {
   display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding: 12px 14px; border-radius: 12px;
   background: linear-gradient(90deg, rgba(255, 197, 61, 0.28), var(--bg-2)); border: 1px solid rgba(255, 197, 61, 0.5);
@@ -449,3 +455,19 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .flag.negative { color: #ff8f8f; }
 .flag.moderation { color: var(--gold); }
 .flag.positive { color: var(--good); }
+
+/* Past seasons: one row per season (title and champion), opening to its final standings. */
+.past-seasons { list-style: none; margin: 8px 0 0; padding: 0; }
+.past-seasons > li { border-top: 1px solid var(--line); }
+.past-seasons > li:first-child { border-top: 0; }
+.past-seasons summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0;
+  cursor: pointer; list-style: none; font-weight: 800;
+}
+.past-seasons summary::-webkit-details-marker { display: none; }
+.past-seasons summary::after { content: "›"; color: var(--muted); font-size: 1.2rem; transition: transform 0.15s ease; }
+.past-seasons details[open] summary::after { transform: rotate(90deg); }
+.past-title { min-width: 0; }
+.past-champ { margin-left: auto; color: var(--gold); font-size: 0.9rem; text-align: right; }
+.past-board { margin-bottom: 12px; }
+@media (prefers-reduced-motion: reduce) { .past-seasons summary::after { transition: none; } }

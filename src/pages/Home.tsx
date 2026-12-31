@@ -10,7 +10,7 @@ import { Link, navigate } from "../router";
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
+export function Home({ me, setMe, league }: { me: Me; setMe: (m: Me) => void; league: Me["leagues"][number] | null }) {
   const yesterday = addDays(me.today, -1);
   // Reminder emails link to /?day=yesterday.
   const [selected, setSelected] = useState<"today" | "yesterday">(() =>
@@ -47,8 +47,19 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
         <div className="score-top">
           <WeekRing logged={loggedDays} />
           <div className="score-text">
-            <div className="score-label">Total</div>
-            <div className={`score-big ${me.total < 0 ? "neg" : ""}`}>{me.total.toLocaleString()}</div>
+            {league ? (
+              <>
+                <div className="score-label">
+                  <span className="score-league">{league.name}</span> · Season {league.season.number}
+                </div>
+                <div className={`score-big ${league.score < 0 ? "neg" : ""}`}>{league.score.toLocaleString()}</div>
+              </>
+            ) : (
+              <>
+                <div className="score-label">This week</div>
+                <div className={`score-big ${me.week.total < 0 ? "neg" : ""}`}>{me.week.total.toLocaleString()}</div>
+              </>
+            )}
             <div className="score-days">
               {loggedDays} of 7 days logged
             </div>

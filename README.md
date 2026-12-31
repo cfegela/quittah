@@ -91,13 +91,13 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 
 ## Seasons
 
-- The commissioner can start a season from the league page by picking an end date, which is always a Sunday so seasons end with a full week. The season starts that day (the commissioner's local date) and runs through the end date, at most 3 calendar months after the start, ending at midnight in each player's own timezone.
-- When starting a season the commissioner chooses **Start fresh** or **Keep current scores**.
-  - Start fresh: the leaderboard counts only season points: 500 for each week of the season a player took part in (a full 500 even for a partial first or last week), plus their activity points from season days.
-  - Keep current scores: the leaderboard keeps everyone's all-time running totals; the season only sets when the standings freeze.
-- Outside a season, the leaderboard shows all-time running totals.
-- While a season runs, the commissioner can move its end date (not to before today, or past 3 months from its start; moving it keeps the season's scoring choice). Once it ends, the standings freeze and the league page shows the champion. The final day can still be logged until it locks the next night, like any other day. Nothing happens until the commissioner starts the next season. Past seasons aren't kept.
-- A season is stored as `leagues.season_start` and `leagues.season_end` (inclusive local dates), with `leagues.season_keeps_scores` set to 1 when it keeps current scores. Past weeks of a season use the rules in effect when the week or the season ended, whichever came first.
+- A league is always in a numbered season. Season 1 counts everything since the league began.
+- The commissioner can give the current season an end date (always a Sunday, at most 3 calendar months after the season's start; for Season 1, 3 months from today), move it, or clear it. Adding an end date leaves scores as they are.
+- A season ends at midnight on its end date in each player's timezone. The next season starts on Monday with no end date, and every league score starts over: 500 for that week, plus that week's points.
+- Each league's board counts its current season only: 500 for each week of the season a player took part in (a full 500 even for a partial first or last week), plus their activity points from season days. Home shows your score in one league at a time; with more than one league, a picker in the header chooses which (remembered on the device).
+- Finished seasons are listed under **Past Seasons** on the league page, with their champion and final standings. For the first week of a new season, the board also shows the last season's champion.
+- The cron records the rollover once it's Monday everywhere (noon UTC Monday), and saves each finished season's final standings once its last Sunday can't be logged anywhere (noon UTC Tuesday); until then they're worked out live. Deleting an account removes the player from saved standings.
+- Storage: `leagues.season_number`, `season_start` (NULL for Season 1) and `season_end`; finished seasons in `league_seasons` (`standings` is JSON). Past weeks of a season use the rules in effect when the week or the season ended, whichever came first.
 
 ## Reminder emails
 

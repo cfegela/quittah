@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ACTIVITIES, ACTIVITY_GROUPS } from "../../shared/rules";
 import { api, ApiError, type LeagueRole, type LeagueView, type Me } from "../api";
-import { seasonLatestEnd, sundaysBetween } from "../../shared/week";
+import { addDays, seasonLatestEnd, sundaysBetween } from "../../shared/week";
 import {
   CATEGORY_CHOICES,
   CUSTOM_LIMITS,
@@ -84,7 +84,12 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
 
   const ranks = rankStandings(view.standings.map((s) => s.score));
   const season = view.league.season;
-  const winners = season?.ended && view.standings.length > 0 ? view.standings.filter((_, i) => ranks[i] === 1) : [];
+  // For the first week of a new season, the last one's champion gets a shout-out.
+  const lastSeason = view.pastSeasons[0];
+  const winners =
+    lastSeason && season.start && me.today < addDays(season.start, 7)
+      ? lastSeason.standings.filter((s) => s.rank === 1)
+      : [];
 
   return (
     <div className="stack">
@@ -96,18 +101,12 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
             <span className="dot" /> {live ? "Live" : "Offline"}
           </span>
         </div>
-        <p className="muted small">
-          {!season
-            ? "All-time running totals."
-            : season.ended
-              ? `Season over: ${formatRange(season.start, season.end)}. Final results.`
-              : season.keepsScores
-                ? `Current Season: ${formatRange(season.start, season.end)}.`
-                : `Current Season: ${formatRange(season.start, season.end)}. Only points from this season count.`}
-        </p>
+        <p className="muted small">{seasonText(season)}</p>
         {winners.length > 0 && (
           <div className="season-winner">
-            <span className="season-winner-label">{winners.length === 1 ? "Season Champion" : "Season Champions"}</span>
+            <span className="season-winner-label">
+              Season {lastSeason.number} {winners.length === 1 ? "Champion" : "Champions"}
+            </span>
             {winners.map((w) => (
               <span key={w.userId} className="player-name"><FitName name={w.name} /></span>
             ))}
@@ -130,6 +129,8 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
       <MembersCard view={view} onChanged={load} />
 
       {view.league.myRole === "commissioner" && <SeasonCard view={view} today={me.today} onChanged={load} />}
+
+      {view.pastSeasons.length > 0 && <PastSeasonsCard view={view} myId={me.user.id} />}
 
       <section className="card">
         <h2>Invite Players</h2>
@@ -226,37 +227,34 @@ function LeagueName({ view, onChanged }: { view: LeagueView; onChanged: () => Pr
   );
 }
 
-/** The commissioner sets when the season ends, or starts a new one once the last has ended. */
+/** "Season 2: Jan 4 – Mar 28", "Season 2 · since Jan 4", or "Season 1". */
+function seasonText(s: LeagueView["league"]["season"]): string {
+  if (s.end) return `Season ${s.number}: ${s.start ? formatRange(s.start, s.end) : `ends ${formatDay(s.end)}`}.`;
+  return s.start ? `Season ${s.number} · since ${formatDay(s.start)}.` : `Season ${s.number}.`;
+}
+
+/**
+ * The commissioner sets or clears the current season's end date. Scores carry on; once the end date passes,
+ * the next season starts on Monday and everyone's league score starts over.
+ */
 function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: string; onChanged: () => Promise<void> }) {
   const season = view.league.season;
-  const running = season !== null && !season.ended;
-  const [end, setEnd] = useState(running ? season.end : "");
-  const [keepScores, setKeepScores] = useState(false);
-  // Seasons end on a Sunday, at most three months after they start.
-  const sundays = sundaysBetween(today, seasonLatestEnd(running ? season.start : today));
+  const [end, setEnd] = useState(season.end ?? "");
+  // Seasons end on a Sunday, at most three months after they start (Season 1: three months from today).
+  const sundays = sundaysBetween(today, seasonLatestEnd(season.start ?? today));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setEnd(running ? season.end : "");
-  }, [running, season?.end]);
+    setEnd(season.end ?? "");
+  }, [season.number, season.end]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!end) return;
-    if (
-      !running &&
-      !confirm(
-        keepScores
-          ? `Start a new season today, ending ${formatDay(end)}? Everyone keeps their current score.`
-          : `Start a new season today, ending ${formatDay(end)}? Everyone's league score starts fresh.`,
-      )
-    )
-      return;
     setSaving(true);
     setError(null);
     try {
-      await api.setSeason(view.league.id, end, keepScores);
+      await api.setSeason(view.league.id, end || null);
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
@@ -267,13 +265,13 @@ function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: strin
 
   return (
     <section className="card">
-      <h2>Season</h2>
+      <h2>Season {season.number}</h2>
       <form className="season-form" onSubmit={save}>
         <label className="season-field">
-          <span className="small muted">{running ? "Season ends Sunday" : "Ends Sunday"}</span>
-          <select value={end} required onChange={(e) => setEnd(e.target.value)}>
-            {!running && <option value="">Pick a Sunday…</option>}
-            {running && !sundays.includes(season.end) && <option value={season.end}>{formatDay(season.end)}</option>}
+          <span className="small muted">Ends Sunday</span>
+          <select value={end} onChange={(e) => setEnd(e.target.value)}>
+            <option value="">No end date</option>
+            {season.end && !sundays.includes(season.end) && <option value={season.end}>{formatDay(season.end)}</option>}
             {sundays.map((d) => (
               <option key={d} value={d}>
                 {formatDay(d)}
@@ -282,33 +280,48 @@ function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: strin
             ))}
           </select>
         </label>
-        {!running && (
-          <fieldset className="choice-group season-scores">
-            <legend>Scores</legend>
-            <label className={`choice ${!keepScores ? "on" : ""}`}>
-              <input type="radio" name="season-scores" checked={!keepScores} onChange={() => setKeepScores(false)} />
-              <span className="choice-text">
-                <span className="choice-label">Start fresh</span>
-                <span className="choice-hint">Count only points from this season</span>
-              </span>
-            </label>
-            <label className={`choice ${keepScores ? "on" : ""}`}>
-              <input type="radio" name="season-scores" checked={keepScores} onChange={() => setKeepScores(true)} />
-              <span className="choice-text">
-                <span className="choice-label">Keep current scores</span>
-                <span className="choice-hint">Everyone keeps their running total</span>
-              </span>
-            </label>
-          </fieldset>
-        )}
-        <button
-          className="btn"
-          disabled={saving || !end || (running && end === season.end)}
-        >
-          {saving ? "Saving…" : running ? "Change end date" : season ? "Start next season" : "Start season"}
+        <button className="btn" disabled={saving || end === (season.end ?? "")}>
+          {saving ? "Saving…" : "Save"}
         </button>
       </form>
       {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
+/** Finished seasons, newest first: dates and champion, opening to the final standings. */
+function PastSeasonsCard({ view, myId }: { view: LeagueView; myId: string }) {
+  return (
+    <section className="card">
+      <h2>Past Seasons</h2>
+      <ul className="past-seasons">
+        {view.pastSeasons.map((s) => {
+          const champs = s.standings.filter((x) => x.rank === 1).map((x) => x.name);
+          return (
+            <li key={s.number}>
+              <details>
+                <summary>
+                  <span className="past-title">
+                    Season {s.number}
+                    <span className="muted small"> · {s.start ? formatRange(s.start, s.end) : `ended ${formatDay(s.end)}`}</span>
+                  </span>
+                  {champs.length > 0 && <span className="past-champ">{champs.join(", ")}</span>}
+                </summary>
+                {!s.final && <p className="muted small">Final on Tuesday, once the last Sunday can't be logged.</p>}
+                <ol className="leaderboard past-board">
+                  {s.standings.map((x) => (
+                    <li key={x.userId} className={`lb-row ${x.userId === myId ? "me" : ""} rank-${x.rank}`}>
+                      <span className="rank">{x.rank}</span>
+                      <span className="player-name"><FitName name={x.name} /></span>
+                      <span className={`num score ${x.score < 0 ? "neg" : ""}`}>{x.score.toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

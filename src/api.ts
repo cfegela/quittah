@@ -1,6 +1,7 @@
 import type { CustomActivity, CustomActivityInput } from "../shared/custom";
 import type { ActivityType } from "../shared/rules";
 import type { DaySummary, WeekSummary } from "../shared/week";
+import type { Season, Standing } from "../shared/season";
 
 export interface Me {
   user: {
@@ -17,8 +18,6 @@ export interface Me {
   today: string;
   yesterdayOpen: boolean;
   yesterday: DaySummary;
-  /** Running total since the player started, with 500 added every Monday. */
-  total: number;
   week: WeekSummary;
   /** Built-in activities at least one of your leagues counts (all of them if you're in no league). */
   activities: ActivityType[];
@@ -26,8 +25,10 @@ export interface Me {
     id: string;
     name: string;
     memberCount: number;
+    /** The season you're in now in this league. */
+    season: Season;
+    /** Your score this season. */
     score: number;
-    seasonEnded: boolean;
     /** Custom activities you can log for this league. They count only in its score. */
     customActivities: CustomActivity[];
     /** Custom activity types this league has turned off. */
@@ -46,15 +47,11 @@ export interface LeagueView {
     inviteCode: string;
     myRole: LeagueRole;
     canManage: boolean;
-    /** Current or most recent season as inclusive local dates; null if the league never had one. */
-    season: {
-      start: string;
-      end: string;
-      ended: boolean;
-      /** The season keeps all-time running totals instead of counting only its own days. */
-      keepsScores: boolean;
-    } | null;
+    /** The season you're in now. */
+    season: Season;
   };
+  /** Finished seasons, newest first. `final` once the last Sunday can't be logged any more. */
+  pastSeasons: (Season & { end: string; final: boolean; standings: Standing[] })[];
   activities: { type: ActivityType; counted: boolean }[];
   customActivities: CustomActivity[];
   /** Custom activity types the league has turned off. */
@@ -124,8 +121,9 @@ export const api = {
     ),
   renameLeague: (id: string, name: string) =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/name`, { name }),
-  setSeason: (id: string, end: string, keepScores = false) =>
-    request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/season`, { end, keepScores }),
+  /** Set the current season's end date (a Sunday), or clear it with null. */
+  setSeason: (id: string, end: string | null) =>
+    request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/season`, { end }),
   setMemberRole: (id: string, memberId: string, role: "co" | "member") =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}`, { role }),
   leaveLeague: (id: string) => request<{ ok: true }>("POST", `/leagues/${encodeURIComponent(id)}/leave`),
