@@ -72,6 +72,11 @@ h2 { font-size: 1.1rem; letter-spacing: 0.01em; }
 .back { color: var(--muted); font-size: 0.9rem; align-self: flex-start; }
 
 /* Buttons */
+/* Phones draw a grey box over tapped controls that ignores their rounded corners; the :active styles give
+   tap feedback instead. Hover effects are limited to devices that can hover, so they don't stick after a tap. */
+button, a, summary, label, select, input { -webkit-tap-highlight-color: transparent; }
+.link-button:active:not(:disabled), .day-tabs button:active:not(:disabled) { opacity: 0.7; }
+
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   border: 0; border-radius: 999px; padding: 10px 18px;
@@ -81,7 +86,7 @@ h2 { font-size: 1.1rem; letter-spacing: 0.01em; }
   box-shadow: 0 3px 0 #a4570a, 0 6px 16px rgba(255, 140, 0, 0.25);
   transition: transform 0.08s ease, filter 0.15s ease;
 }
-.btn:hover:not(:disabled) { filter: brightness(1.06); }
+@media (hover: hover) { .btn:hover:not(:disabled) { filter: brightness(1.06); } }
 .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #a4570a; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--line); box-shadow: none; }
@@ -172,7 +177,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
   font: inherit; font-size: 0.95rem; font-weight: 800; color: var(--muted); background: none; cursor: pointer;
   border: 0; border-radius: 999px; height: 40px; padding: 0 16px;
 }
-.day-tabs button:not(.on):not(:disabled):hover { color: var(--text); }
+@media (hover: hover) { .day-tabs button:not(.on):not(:disabled):hover { color: var(--text); } }
 .day-tabs button.on { color: #2a1300; font-weight: 900; background: linear-gradient(135deg, var(--gold), var(--ember)); }
 .day-tabs button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .day-tabs button:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -317,13 +322,13 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
   font: inherit; font-size: 0.95rem; line-height: 1; padding: 0 2px 0 0; margin: -2px 0 -2px -3px; border: 0;
   background: none; color: inherit; cursor: pointer; opacity: 0.8;
 }
-.badge-x:hover:not(:disabled) { opacity: 1; }
+@media (hover: hover) { .badge-x:hover:not(:disabled) { opacity: 1; } }
 .badge-x:disabled { cursor: default; opacity: 0.4; }
 .role-add {
   flex: none; font: inherit; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
   padding: 2px 8px; border-radius: 999px; border: 1px dashed var(--line); background: none; color: var(--muted); cursor: pointer;
 }
-.role-add:hover:not(:disabled) { color: var(--gold); border-color: rgba(255, 197, 61, 0.5); }
+@media (hover: hover) { .role-add:hover:not(:disabled) { color: var(--gold); border-color: rgba(255, 197, 61, 0.5); } }
 .role-add:disabled { cursor: default; opacity: 0.5; }
 .btn-small { padding: 6px 12px; font-size: 0.8rem; }
 /* Same ember pill as the chosen Today / Yesterday tab. */
@@ -389,7 +394,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .legal-links > :not(:last-child)::after { content: "·"; margin-left: 8px; color: var(--muted); }
 .copyright a { color: inherit; text-decoration: underline; }
 .legal-footer a { color: var(--muted); }
-.legal-footer a:hover { color: var(--gold); }
+@media (hover: hover) { .legal-footer a:hover { color: var(--gold); } }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; cursor: pointer; }
 .toggle-row > span { display: flex; flex-direction: column; gap: 4px; }
 .switch {
