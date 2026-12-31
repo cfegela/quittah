@@ -27,6 +27,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   // Only activities one of your leagues counts, plus any already logged on this day so they can be undone.
   const inPlay = new Set(me.activities);
   const shown = ACTIVITIES.filter((a) => inPlay.has(a.type) || (day.counts[a.type] ?? 0) > 0);
+  const [collapsed, toggleSection] = useCollapsedSections();
 
   async function run(fn: () => Promise<Me>) {
     setBusy(true);
@@ -86,8 +87,8 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
 
         {ACTIVITY_GROUPS.filter((g) => shown.some((a) => a.group === g.group)).map((g) => (
           <section key={g.group} className={`activity-group ${g.group}`} aria-label={g.label}>
-            <h3 className="group-label">{g.label}</h3>
-            <ul className="activities">
+            <GroupLabel id={`group-${g.group}`} label={g.label} open={!collapsed.has(g.group)} onToggle={() => toggleSection(g.group)} />
+            <ul className="activities" id={`group-${g.group}`} hidden={collapsed.has(g.group)}>
               {shown.filter((a) => a.group === g.group).map((a) => {
                 const count = day.counts[a.type] ?? 0;
                 return (
@@ -114,8 +115,13 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           .filter((l) => l.customActivities.length > 0)
           .map((l) => (
             <section key={l.id} className="activity-group custom" aria-label={`${l.name} activities`}>
-              <h3 className="group-label">{l.name} Only</h3>
-              <ul className="activities">
+              <GroupLabel
+                id={`league-${l.id}`}
+                label={`${l.name} Only`}
+                open={!collapsed.has(`league:${l.id}`)}
+                onToggle={() => toggleSection(`league:${l.id}`)}
+              />
+              <ul className="activities" id={`league-${l.id}`} hidden={collapsed.has(`league:${l.id}`)}>
                 {l.customActivities.map((a) => {
                   const count = day.counts[a.type] ?? 0;
                   return (
@@ -326,5 +332,46 @@ function Leagues({ me }: { me: Me }) {
       </form>
       {error && <p className="error">{error}</p>}
     </section>
+  );
+}
+
+const COLLAPSED_KEY = "quittah.collapsedSections";
+
+/** Which activity sections on Home are folded away, remembered on this device. */
+function useCollapsedSections(): [ReadonlySet<string>, (key: string) => void] {
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+      return new Set(Array.isArray(saved) ? saved.filter((k): k is string => typeof k === "string") : []);
+    } catch {
+      return new Set();
+    }
+  });
+  function toggle(key: string) {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      try {
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      } catch {
+        // Private browsing can refuse storage; the toggle still works for this visit.
+      }
+      return next;
+    });
+  }
+  return [collapsed, toggle];
+}
+
+/** A section heading with a chevron that shows or hides the section's activities. */
+function GroupLabel({ id, label, open, onToggle }: { id: string; label: string; open: boolean; onToggle: () => void }) {
+  return (
+    <h3 className="group-label">
+      <button type="button" className="group-toggle" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+        {label}
+        <svg className={`chevron ${open ? "open" : ""}`} viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+    </h3>
   );
 }

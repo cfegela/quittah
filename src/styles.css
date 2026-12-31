@@ -189,6 +189,18 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
   display: flex; align-items: center; gap: 8px;
 }
 .group-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+/* The heading itself toggles its section: label then a chevron that points down when open, right when folded. */
+.group-toggle {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; text-align: left;
+}
+.group-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+.chevron {
+  width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.5;
+  stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); transition: transform 0.15s ease;
+}
+.chevron.open { transform: none; }
+@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
 .activity-group.negative .group-label { color: #ff6b6b; }
 .activity-group.moderation .group-label { color: var(--gold); }
 .activity-group.positive .group-label { color: var(--good); }
