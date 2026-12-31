@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ACTIVITIES, ACTIVITY_GROUPS, type ActivityType } from "../../shared/rules";
+import { ACTIVITIES, ACTIVITY_GROUPS } from "../../shared/rules";
 import { api, ApiError, type LeagueRole, type LeagueView, type Me } from "../api";
-import { addDays, seasonLatestEnd, sundaysBetween } from "../../shared/week";
+import { seasonLatestEnd, sundaysBetween } from "../../shared/week";
 import {
   CATEGORY_CHOICES,
   CUSTOM_LIMITS,

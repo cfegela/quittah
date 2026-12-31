@@ -16,7 +16,7 @@ import {
   type LocalNow,
   type WeekSummary,
 } from "../shared/week";
-import { authRoutes, clearSessionCookie, getSessionUserId } from "./auth";
+import { authRoutes, clearSessionCookie, deleteStaleSessions, getSessionUserId } from "./auth";
 import { createLeague } from "./leagues";
 import type { AppEnv, Env } from "./env";
 import { emailRoutes, localClock, sendDueReminders } from "./reminders";
@@ -155,6 +155,41 @@ function groupRules(rows: RuleRow[]): Map<string, RulesChange[]> {
 export type LeagueRole = "commissioner" | "co" | "member";
 
 const app = new Hono<AppEnv>();
+
+/**
+ * Security headers on every response, including the app's own files. The CSP and HSTS apply only in
+ * production: Vite's dev server injects inline scripts for hot reload, and localhost isn't HTTPS.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  // Inline styles: React style attributes and the small unsubscribe pages.
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self' wss:",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+
+app.use("*", async (c, next) => {
+  await next();
+  // A WebSocket upgrade must pass through untouched: copying it would drop the socket.
+  if (c.res.status === 101) return;
+  // Responses from the asset store have read-only headers, so copy before adding to them.
+  c.res = new Response(c.res.body, c.res);
+  const h = c.res.headers;
+  h.set("X-Frame-Options", "DENY");
+  h.set("X-Content-Type-Options", "nosniff");
+  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  if (c.env.CANONICAL_HOST) {
+    h.set("Content-Security-Policy", CSP);
+    h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+});
 
 // Send www.quittah.com and the workers.dev URL to the canonical origin.
 app.use("*", async (c, next) => {
@@ -322,6 +357,8 @@ api.delete("/me", async (c) => {
   return c.json({ ok: true });
 });
 
+const TIMEZONE_CHANGE_INTERVAL_MS = 7 * 86_400_000;
+
 api.put("/me", async (c) => {
   const userId = c.get("userId");
   const body = await readJson<{ timezone: string; reminders: boolean; weeklySummary: boolean; displayName: string | null }>(c);
@@ -339,11 +376,28 @@ api.put("/me", async (c) => {
     if (typeof body.timezone !== "string" || !isValidTimeZone(body.timezone)) {
       return c.json({ error: "Invalid timezone" }, 400);
     }
-    const today = localNow(new Date(), body.timezone).date;
-    await c.env.DB.prepare("UPDATE users SET timezone = ?, start_date = COALESCE(start_date, ?) WHERE id = ?")
-      .bind(body.timezone, today, userId)
-      .run();
-    notifyLeaguesOf(c, userId);
+    const current = await c.env.DB.prepare("SELECT timezone, timezone_changed_at FROM users WHERE id = ?")
+      .bind(userId)
+      .first<{ timezone: string | null; timezone_changed_at: number | null }>();
+    if (current?.timezone !== body.timezone) {
+      // Days open and close in the player's timezone, so switching zones could reopen a closed day or open a
+      // future one. The first timezone is free; after that, one change a week.
+      const now = Date.now();
+      const last = current?.timezone ? current.timezone_changed_at : null;
+      if (last !== null && last !== undefined && now - last < TIMEZONE_CHANGE_INTERVAL_MS) {
+        const days = Math.ceil((TIMEZONE_CHANGE_INTERVAL_MS - (now - last)) / 86_400_000);
+        return c.json({ error: `You can change your timezone once a week. Try again in ${days} day${days === 1 ? "" : "s"}.` }, 429);
+      }
+      const today = localNow(new Date(now), body.timezone).date;
+      await c.env.DB.prepare(
+        `UPDATE users SET timezone = ?, start_date = COALESCE(start_date, ?),
+           timezone_changed_at = CASE WHEN timezone IS NULL THEN timezone_changed_at ELSE ? END
+         WHERE id = ?`,
+      )
+        .bind(body.timezone, today, now, userId)
+        .run();
+      notifyLeaguesOf(c, userId);
+    }
   }
   if (body.reminders !== undefined) {
     if (typeof body.reminders !== "boolean") return c.json({ error: "Invalid reminders setting" }, 400);
@@ -896,7 +950,9 @@ async function sendDueSummaries(env: Env, at = new Date()): Promise<void> {
   if (sent || failed) console.log("weekly summaries", { sent, failed });
 }
 
-// Send yourself last week's summary now, to see what Monday's email looks like. At most once every 2 minutes.
+const SUMMARY_PREVIEWS_PER_DAY = 3;
+
+// Send yourself last week's summary now, to see what Monday's email looks like.
 api.post("/me/weekly-summary", async (c) => {
   const userId = c.get("userId");
   const user = await c.env.DB.prepare(`SELECT ${SUMMARY_USER_COLUMNS} FROM users WHERE id = ?`)
@@ -905,11 +961,15 @@ api.post("/me/weekly-summary", async (c) => {
   if (!user) return c.json({ error: "Not signed in" }, 401);
   if (!user.timezone || !user.unsubscribe_token) return c.json({ error: "Set your timezone first" }, 409);
   const at = new Date();
+  // Each preview costs an AI call and an email: at most 3 a day, and not twice within 2 minutes.
   const recent = await c.env.DB.prepare(
-    "SELECT MAX(sent_at) AS last FROM reminder_log WHERE user_id = ? AND kind = 'weekly-test'",
+    "SELECT MAX(sent_at) AS last, COUNT(*) AS n FROM reminder_log WHERE user_id = ? AND kind = 'weekly-test' AND sent_at > ?",
   )
-    .bind(userId)
-    .first<{ last: number | null }>();
+    .bind(userId, at.getTime() - 86_400_000)
+    .first<{ last: number | null; n: number }>();
+  if ((recent?.n ?? 0) >= SUMMARY_PREVIEWS_PER_DAY) {
+    return c.json({ error: `You can preview your summary ${SUMMARY_PREVIEWS_PER_DAY} times a day. Try again tomorrow.` }, 429);
+  }
   if (recent?.last && at.getTime() - recent.last < 2 * 60 * 1000) {
     return c.json({ error: "A summary was just sent. Try again in a couple of minutes." }, 429);
   }
@@ -936,5 +996,6 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(sendDueReminders(env));
     ctx.waitUntil(sendDueSummaries(env));
+    ctx.waitUntil(deleteStaleSessions(env));
   },
 } satisfies ExportedHandler<Env>;

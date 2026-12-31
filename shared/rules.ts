@@ -30,7 +30,6 @@ export interface ActivityDef {
   group: ActivityGroup;
   label: string;
   unit: string;
-  emoji: string;
   /** Max entries per day, or null for unlimited. */
   dailyMax: number | null;
   /** Short human description of the scoring. */
@@ -40,20 +39,20 @@ export interface ActivityDef {
 }
 
 const ACTIVITY_LIST: ActivityDef[] = [
-  { type: "drink", group: "negative", label: "Alcoholic Drinks", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each", about: "Beer, spirits, cocktails, or any wine that isn't red." },
-  { type: "social", group: "negative", label: "Social & Network Media", unit: "30 min", emoji: "📱", dailyMax: null, rule: "−25 per 30 min", about: "Time scrolling social apps, network news, and video sites." },
-  { type: "hobbies", group: "positive", label: "Hobbies", unit: "30 min", emoji: "🎨", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Something you enjoy making or doing: music, art, crafts, games, gardening." },
-  { type: "restaurant", group: "negative", label: "Restaurant Meals", unit: "meal", emoji: "🍔", dailyMax: null, rule: "−50 each", about: "Eating out, fast food, takeout, or delivery." },
+  { type: "drink", group: "negative", label: "Alcoholic Drinks", unit: "drink", dailyMax: null, rule: "−50 each", about: "Beer, spirits, cocktails, or any wine that isn't red." },
+  { type: "social", group: "negative", label: "Social & Network Media", unit: "30 min", dailyMax: null, rule: "−25 per 30 min", about: "Time scrolling social apps, network news, and video sites." },
+  { type: "hobbies", group: "positive", label: "Hobbies", unit: "30 min", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Something you enjoy making or doing: music, art, crafts, games, gardening." },
+  { type: "restaurant", group: "negative", label: "Restaurant Meals", unit: "meal", dailyMax: null, rule: "−50 each", about: "Eating out, fast food, takeout, or delivery." },
   // In moderation: the first of the day earns points, every one after costs them.
-  { type: "thc", group: "moderation", label: "THC", unit: "use", emoji: "🌿", dailyMax: null, rule: "+50 first of the day, −50 after", about: "Cannabis in any form: smoked, vaped, or edible." },
-  { type: "wine", group: "moderation", label: "Red Wine", unit: "glass", emoji: "🍷", dailyMax: null, rule: "+50 first glass of the day, −50 after", about: "A glass of red, with dinner or on its own." },
-  { type: "exercise", group: "positive", label: "Physical Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Workouts, walks, sports, yoga: anything that gets you moving." },
-  { type: "reading", group: "positive", label: "Read Books", unit: "30 min", emoji: "📚", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Books in print, on a reader, or as audiobooks." },
-  { type: "meds", group: "positive", label: "Healthcare & Wellbeing", unit: "30 min", emoji: "💊", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Taking your medications, a doctor or therapy visit, or other care for physical or mental health." },
-  { type: "sleep", group: "positive", label: "Full Night's Sleep", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day", about: "A full night of at least 8 hours." },
-  { type: "salad", group: "positive", label: "Eat Salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+50, once a day", about: "A real salad, as a meal or a side." },
-  { type: "chores", group: "positive", label: "Chores & Adulting", unit: "30 min", emoji: "🧹", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Cleaning, laundry, errands, bills, and other life admin." },
-  { type: "sex", group: "positive", label: "Sexual Activity", unit: "time", emoji: "💕", dailyMax: 1, rule: "+50, once a day", about: "Intimacy with a partner or on your own." },
+  { type: "thc", group: "moderation", label: "THC", unit: "use", dailyMax: null, rule: "+50 first of the day, −50 after", about: "Cannabis in any form: smoked, vaped, or edible." },
+  { type: "wine", group: "moderation", label: "Red Wine", unit: "glass", dailyMax: null, rule: "+50 first glass of the day, −50 after", about: "A glass of red, with dinner or on its own." },
+  { type: "exercise", group: "positive", label: "Physical Exercise", unit: "30 min", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Workouts, walks, sports, yoga: anything that gets you moving." },
+  { type: "reading", group: "positive", label: "Read Books", unit: "30 min", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Books in print, on a reader, or as audiobooks." },
+  { type: "meds", group: "positive", label: "Healthcare & Wellbeing", unit: "30 min", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Taking your medications, a doctor or therapy visit, or other care for physical or mental health." },
+  { type: "sleep", group: "positive", label: "Full Night's Sleep", unit: "night", dailyMax: 1, rule: "+50, once a day", about: "A full night of at least 8 hours." },
+  { type: "salad", group: "positive", label: "Eat Salad", unit: "salad", dailyMax: 1, rule: "+50, once a day", about: "A real salad, as a meal or a side." },
+  { type: "chores", group: "positive", label: "Chores & Adulting", unit: "30 min", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Cleaning, laundry, errands, bills, and other life admin." },
+  { type: "sex", group: "positive", label: "Sexual Activity", unit: "time", dailyMax: 1, rule: "+50, once a day", about: "Intimacy with a partner or on your own." },
 ];
 
 // Display order: groups as listed in ACTIVITY_GROUPS, activities alphabetical within each group.

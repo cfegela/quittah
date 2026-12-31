@@ -54,7 +54,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
 
       <section className="card">
         <h2>Timezone</h2>
-        <p className="muted small">Your days and weeks start at midnight in this timezone.</p>
+        <p className="muted small">Your days and weeks start at midnight in this timezone. You can change it once a week.</p>
         <div className="inline-form">
           <select value={tz} onChange={(e) => setTz(e.target.value)} aria-label="Timezone">
             {zones.map((z) => (

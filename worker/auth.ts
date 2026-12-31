@@ -49,6 +49,17 @@ export async function getSessionUserId(c: Context<AppEnv>): Promise<string | nul
 }
 
 /**
+ * Delete sessions that can no longer be used. A session ends at the first 2am after sign-in in the player's
+ * timezone, which is always within 25 hours (24, plus an hour when clocks change), or when its lifetime runs out.
+ */
+export async function deleteStaleSessions(env: Env, at = Date.now()): Promise<void> {
+  const signedInBefore = at - 25 * 3600 * 1000;
+  await env.DB.prepare("DELETE FROM sessions WHERE expires_at < ? OR expires_at - ? < ?")
+    .bind(at, SESSION_TTL_SECONDS * 1000, signedInBefore)
+    .run();
+}
+
+/**
  * Finish signing in: send the player on, telling the browser to drop its cached copy of the app first
  * so they always land on the latest version.
  */
