@@ -59,6 +59,22 @@ export function sundaysBetween(from: string, to: string): string[] {
   return out;
 }
 
+/** The same day `n` calendar months later, clamped to the month's last day (Nov 30 + 3 months is Feb 28 or 29). */
+export function addMonths(date: string, n: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  const total = y * 12 + (m - 1) + n;
+  const year = Math.floor(total / 12);
+  const month = (total % 12) + 1;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+
+/** A season lasts at most this many calendar months from its start date. */
+export const SEASON_MAX_MONTHS = 3;
+
+/** The latest date a season that starts on `start` may end. */
+export const seasonLatestEnd = (start: string) => addMonths(start, SEASON_MAX_MONTHS);
+
 /** A day stays open through the end of the following day (e.g. Tuesday locks at midnight ending Wednesday). */
 export function isLocked(date: string, now: Pick<LocalNow, "date">): boolean {
   return now.date > addDays(date, 1);

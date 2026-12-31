@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ACTIVITIES, ACTIVITY_GROUPS, type ActivityType } from "../../shared/rules";
 import { api, ApiError, type LeagueRole, type LeagueView, type Me } from "../api";
-import { addDays, sundaysBetween } from "../../shared/week";
+import { addDays, seasonLatestEnd, sundaysBetween } from "../../shared/week";
 import {
   CATEGORY_CHOICES,
   CUSTOM_LIMITS,
@@ -101,7 +101,9 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
             ? "All-time running totals."
             : season.ended
               ? `Season over: ${formatRange(season.start, season.end)}. Final results.`
-              : `Season: ${formatRange(season.start, season.end)}. Only points from this season count.`}{" "}
+              : season.keepsScores
+                ? `Season: ${formatRange(season.start, season.end)}. All-time totals count.`
+                : `Season: ${formatRange(season.start, season.end)}. Only points from this season count.`}{" "}
           Nobody sees what you logged.
         </p>
         {winners.length > 0 && (
@@ -159,8 +161,9 @@ function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: strin
   const season = view.league.season;
   const running = season !== null && !season.ended;
   const [end, setEnd] = useState(running ? season.end : "");
-  // Seasons end on a Sunday, up to a year out.
-  const sundays = sundaysBetween(today, addDays(today, 366));
+  const [keepScores, setKeepScores] = useState(false);
+  // Seasons end on a Sunday, at most three months after they start.
+  const sundays = sundaysBetween(today, seasonLatestEnd(running ? season.start : today));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -171,11 +174,19 @@ function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: strin
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!end) return;
-    if (!running && !confirm(`Start a new season today, ending ${formatDay(end)}? Everyone's league score starts fresh.`)) return;
+    if (
+      !running &&
+      !confirm(
+        keepScores
+          ? `Start a new season today, ending ${formatDay(end)}? Everyone keeps their current score.`
+          : `Start a new season today, ending ${formatDay(end)}? Everyone's league score starts fresh.`,
+      )
+    )
+      return;
     setSaving(true);
     setError(null);
     try {
-      await api.setSeason(view.league.id, end);
+      await api.setSeason(view.league.id, end, keepScores);
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
@@ -189,10 +200,10 @@ function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: strin
       <h2>Season</h2>
       <p className="muted small">
         {running
-          ? `Running ${formatRange(season.start, season.end)}. It ends at midnight in each player's timezone, then the standings freeze.`
+          ? `Running ${formatRange(season.start, season.end)}${season.keepsScores ? " with all-time totals" : ""}. It ends at midnight in each player's timezone, then the standings freeze.`
           : season
             ? "The last season is over and its final standings are showing. Start the next one when you're ready."
-            : "Start a season to count only points earned from today until the end date. Until then, the leaderboard shows all-time totals."}
+            : "Start a season to set an end date for the leaderboard, up to 3 months out. Until then, it shows all-time totals."}
       </p>
       <form className="season-form" onSubmit={save}>
         <label className="season-field">
@@ -208,6 +219,25 @@ function SeasonCard({ view, today, onChanged }: { view: LeagueView; today: strin
             ))}
           </select>
         </label>
+        {!running && (
+          <fieldset className="choice-group season-scores">
+            <legend>Scores</legend>
+            <label className={`choice ${!keepScores ? "on" : ""}`}>
+              <input type="radio" name="season-scores" checked={!keepScores} onChange={() => setKeepScores(false)} />
+              <span className="choice-text">
+                <span className="choice-label">Start fresh</span>
+                <span className="choice-hint">Count only points from this season</span>
+              </span>
+            </label>
+            <label className={`choice ${keepScores ? "on" : ""}`}>
+              <input type="radio" name="season-scores" checked={keepScores} onChange={() => setKeepScores(true)} />
+              <span className="choice-text">
+                <span className="choice-label">Keep current scores</span>
+                <span className="choice-hint">Everyone keeps their running total</span>
+              </span>
+            </label>
+          </fieldset>
+        )}
         <button
           className="btn"
           disabled={saving || !end || (running && end === season.end)}

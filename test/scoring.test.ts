@@ -10,7 +10,19 @@ import {
   type CustomChoices,
 } from "../shared/custom";
 import { dayPoints, MEDS_PER_30_MIN_FROM, pointsFor, type ActivityType } from "../shared/rules";
-import { addDays, canLog, isLocked, isSunday, localNow, runningTotal, summarizeWeek, sundaysBetween, weekStart } from "../shared/week";
+import {
+  addDays,
+  addMonths,
+  canLog,
+  isLocked,
+  isSunday,
+  localNow,
+  runningTotal,
+  seasonLatestEnd,
+  summarizeWeek,
+  sundaysBetween,
+  weekStart,
+} from "../shared/week";
 
 describe("pointsFor", () => {
   it("deducts 50 per drink", () => {
@@ -187,6 +199,14 @@ describe("runningTotal with a season", () => {
     expect(runningTotal(late, { date: "2027-01-06", hour: 9 }, { window: season })).toBe(500 + 50);
   });
 
+  it("keeps all-time totals in a season that keeps scores, then freezes at its end", () => {
+    const keeps = { from: "0000-01-01", to: season.to };
+    // Six weeks from Nov 30 through the season's end, plus three salads; the Jan 12 salad is after it.
+    expect(runningTotal(data, { date: "2027-01-06", hour: 9 }, { window: keeps })).toBe(6 * 500 + 150);
+    expect(runningTotal(data, { date: "2027-01-20", hour: 9 }, { window: keeps })).toBe(6 * 500 + 150);
+    expect(runningTotal(data, { date: "2027-01-06", hour: 9 })).toBe(6 * 500 + 150);
+  });
+
   it("gives 0 to a player who joined after the season ended", () => {
     const after = { ...data, startDate: "2027-01-10" };
     expect(runningTotal(after, { date: "2027-01-12", hour: 9 }, { window: season })).toBe(0);
@@ -197,6 +217,12 @@ describe("season end dates", () => {
   it("knows Sundays", () => {
     expect(isSunday("2027-01-03")).toBe(true);
     expect(isSunday("2027-01-04")).toBe(false);
+  });
+  it("ends at most 3 calendar months after the start", () => {
+    expect(seasonLatestEnd("2026-12-31")).toBe("2027-03-31");
+    expect(seasonLatestEnd("2026-11-30")).toBe("2027-02-28");
+    expect(seasonLatestEnd("2027-11-30")).toBe("2028-02-29");
+    expect(addMonths("2026-10-15", 3)).toBe("2027-01-15");
   });
   it("lists Sundays in a range, including today if it's Sunday", () => {
     expect(sundaysBetween("2026-12-30", "2027-01-17")).toEqual(["2027-01-03", "2027-01-10", "2027-01-17"]);

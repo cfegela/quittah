@@ -42,7 +42,13 @@ export interface LeagueView {
     myRole: LeagueRole;
     canManage: boolean;
     /** Current or most recent season as inclusive local dates; null if the league never had one. */
-    season: { start: string; end: string; ended: boolean } | null;
+    season: {
+      start: string;
+      end: string;
+      ended: boolean;
+      /** The season keeps all-time running totals instead of counting only its own days. */
+      keepsScores: boolean;
+    } | null;
   };
   activities: { type: ActivityType; counted: boolean }[];
   customActivities: CustomActivity[];
@@ -105,8 +111,8 @@ export const api = {
       "DELETE",
       `/leagues/${encodeURIComponent(id)}/custom-activities/${encodeURIComponent(activityId)}`,
     ),
-  setSeason: (id: string, end: string) =>
-    request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/season`, { end }),
+  setSeason: (id: string, end: string, keepScores = false) =>
+    request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/season`, { end, keepScores }),
   setMemberRole: (id: string, memberId: string, role: "co" | "member") =>
     request<{ ok: true }>("PUT", `/leagues/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}`, { role }),
   leaveLeague: (id: string) => request<{ ok: true }>("POST", `/leagues/${encodeURIComponent(id)}/leave`),
