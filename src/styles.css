@@ -249,7 +249,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 /* In-moderation activities flip from earning to costing, so their + stays one neutral gold. */
 .activity-group.moderation .round.add { color: var(--gold); }
 
-.checkin { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; text-align: center; }
+.checkin { padding-top: 14px; margin-top: 4px; text-align: center; }
 .checked { color: var(--good); font-weight: 700; font-size: 0.95rem; }
 .pending { color: var(--gold); font-weight: 700; font-size: 0.95rem; }
 
