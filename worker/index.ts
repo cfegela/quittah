@@ -920,8 +920,10 @@ api.post("/me/weekly-summary", async (c) => {
   await c.env.DB.prepare("INSERT INTO reminder_log (user_id, date, kind, sent_at) VALUES (?, ?, 'weekly-test', ?)")
     .bind(userId, String(at.getTime()), at.getTime())
     .run();
-  const lastWeek = addDays(weekStart(localNow(at, user.timezone).date), -7);
-  const { usedAi } = await sendWeeklySummary(c.env, user, lastWeek, at);
+  // TEMPORARY, for testing: summarize the current week so far. Switch back to last week:
+  //   addDays(weekStart(localNow(at, user.timezone).date), -7)
+  const testWeek = weekStart(localNow(at, user.timezone).date);
+  const { usedAi } = await sendWeeklySummary(c.env, user, testWeek, at);
   return c.json({ ok: true, sentTo: user.email, usedAi });
 });
 
