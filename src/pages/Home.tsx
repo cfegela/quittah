@@ -233,7 +233,7 @@ function WeekRing({ logged }: { logged: number }) {
           />
         )}
       </svg>
-      <img src="/phoenix-240.png" alt="" width={240} height={240} />
+      <img src="/phoenix-360.png" alt="" width={360} height={360} />
     </div>
   );
 }

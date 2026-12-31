@@ -92,7 +92,15 @@ function Landing({ redirect }: { redirect: string }) {
           <span className="landing-word">Quittah</span>
           <span className="landing-tag">Level up your life</span>
         </div>
-        <img className="landing-phoenix" src="/phoenix.png" alt="Quittah phoenix" width={640} height={640} />
+        <img
+          className="landing-phoenix"
+          src="/phoenix.png"
+          srcSet="/phoenix-800.png 800w, /phoenix.png 1200w"
+          sizes="min(400px, 100vw)"
+          alt="Quittah phoenix"
+          width={1200}
+          height={1200}
+        />
         <h1 className="landing-title">
           Rise every <span>Monday.</span>
         </h1>

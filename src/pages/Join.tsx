@@ -35,7 +35,7 @@ export function JoinPage({ code, onJoined }: { code: string; onJoined: () => Pro
 
   return (
     <div className="card join-card">
-      <img className="join-phoenix" src="/phoenix-240.png" alt="" width={240} height={240} />
+      <img className="join-phoenix" src="/phoenix-360.png" alt="" width={360} height={360} />
       <p className="muted">You've been invited to</p>
       <h1>{invite.league.name}</h1>
       <p className="muted">
