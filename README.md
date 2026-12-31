@@ -20,7 +20,7 @@ A gamified harm reduction app. Players get 500 points every Monday on top of the
 | Hobbies, per 30 min | +25 | 4 (2 hours) |
 | Read Books, per 30 min | +25 | 4 (2 hours) |
 | Sexual Activity | +50 | 1 |
-| Sleep 8 Hours | +50 | 1 |
+| Full Night's Sleep (8 hours) | +50 | 1 |
 | Healthcare & Wellbeing, per 30 min | +25 | 2 (1 hour); days before Dec 31, 2026 keep +50 once a day |
 
 - Weeks run Monday 00:00:00 to Sunday 23:59:59 in each player's own timezone.

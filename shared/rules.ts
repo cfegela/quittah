@@ -50,7 +50,7 @@ const ACTIVITY_LIST: ActivityDef[] = [
   { type: "exercise", group: "positive", label: "Physical Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Workouts, walks, sports, yoga: anything that gets you moving." },
   { type: "reading", group: "positive", label: "Read Books", unit: "30 min", emoji: "📚", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Books in print, on a reader, or as audiobooks." },
   { type: "meds", group: "positive", label: "Healthcare & Wellbeing", unit: "30 min", emoji: "💊", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Taking your medications, a doctor or therapy visit, or other care for physical or mental health." },
-  { type: "sleep", group: "positive", label: "Sleep 8 Hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day", about: "A full night of at least 8 hours." },
+  { type: "sleep", group: "positive", label: "Full Night's Sleep", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day", about: "A full night of at least 8 hours." },
   { type: "salad", group: "positive", label: "Eat Salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+50, once a day", about: "A real salad, as a meal or a side." },
   { type: "chores", group: "positive", label: "Chores & Adulting", unit: "30 min", emoji: "🧹", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Cleaning, laundry, errands, bills, and other life admin." },
   { type: "sex", group: "positive", label: "Sexual Activity", unit: "time", emoji: "💕", dailyMax: 1, rule: "+50, once a day", about: "Intimacy with a partner or on your own." },
