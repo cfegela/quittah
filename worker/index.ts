@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { ACTIVITIES, ACTIVITY_BY_TYPE, isActivityType, type ActivityType } from "../shared/rules";
+import { ACTIVITIES, ACTIVITY_BY_TYPE, isActivityType } from "../shared/rules";
 import { countedAt, customOffAt, localMidnightUtc, parseDisabled, type RulesChange } from "../shared/leagueRules";
 import { CUSTOM_LIMITS, customIdOf, customType, validateCustom, type CustomActivity } from "../shared/custom";
 import {
@@ -41,6 +41,8 @@ interface UserRow {
 }
 interface EntryRow {
   user_id: string;
+  /** The league the entry was logged in (null only for old entries of players in no league). */
+  league_id?: string | null;
   date: string;
   /** A built-in activity type, or "custom:<id>". */
   type: string;
@@ -83,43 +85,37 @@ function groupCustom(rows: CustomRow[]): Map<string, { all: CustomActivity[]; ac
   }
   return byLeague;
 }
-interface CheckinRow {
-  user_id: string;
-  date: string;
-}
-
 interface PlayerScore {
   now: LocalNow;
-  /** Running total since the player started, with 500 added every Monday. */
+  /** Score in the league (this season, if it has one), with 500 added every Monday. */
   total: number;
   week: WeekSummary;
   lastWeekSummary: WeekSummary;
 }
 
 /**
- * Score one player. With a league's rule history, only that league's activities count:
- * this week uses the current rules, each past week the rules in effect when it ended for this player
- * (or when the season ended, if that came first). With a season, the total counts only its days.
- * An open-ended season's window ends on "9999-12-31".
+ * Score one player in one league. `entries` are that league's entries (any players; this filters to the
+ * player). Scoring starts on the later of the player's start date and the day they joined the league, so a
+ * new or newly joined league starts at that week's 500. With the league's rule history, only its activities
+ * count: this week uses the current rules, each past week the rules in effect when it ended for this player
+ * (or when the season ended, if that came first). With a season, the total counts only its days; an
+ * open-ended season's window ends on "9999-12-31".
  */
 function scorePlayer(
   user: UserRow,
   entries: EntryRow[],
-  checkins: CheckinRow[],
   at: Date,
-  rules?: readonly RulesChange[],
-  season?: DateWindow | null,
-  custom?: readonly CustomActivity[],
+  opts: { joinedAt?: number | null; rules?: readonly RulesChange[]; season?: DateWindow | null; custom?: readonly CustomActivity[] } = {},
 ): PlayerScore {
+  const { rules, season, custom } = opts;
   const tz = user.timezone ?? "UTC";
   const now = localNow(at, tz);
-  const startDate = user.start_date ?? now.date;
+  const joined = opts.joinedAt != null ? localNow(new Date(opts.joinedAt), tz).date : null;
+  const userStart = user.start_date ?? now.date;
+  const startDate = joined && joined > userStart ? joined : userStart;
   const mine = entries.filter((e) => e.user_id === user.id);
-  const data = {
-    startDate,
-    entries: mine,
-    checkins: new Set(checkins.filter((ch) => ch.user_id === user.id).map((ch) => ch.date)),
-  };
+  // A day counts as logged in a league when it has at least one entry there.
+  const data = { startDate, entries: mine, checkins: new Set(mine.map((e) => e.date)) };
   const thisStart = weekStart(now.date);
   const lastStart = addDays(thisStart, -7);
   // Each week is scored with the league's rules as they stood when it ended (or now, for this week).
@@ -133,8 +129,8 @@ function scorePlayer(
     const off = rules ? customOffAt(rules, cutoffFor(start)) : new Set<string>();
     return (custom ?? []).filter((a) => !off.has(a.type));
   };
-  const week = summarizeWeek(thisStart, data, now, countedFor(thisStart));
-  const lastWeekSummary = summarizeWeek(lastStart, data, now, countedFor(lastStart));
+  const week = summarizeWeek(thisStart, data, now, countedFor(thisStart), customFor(thisStart));
+  const lastWeekSummary = summarizeWeek(lastStart, data, now, countedFor(lastStart), customFor(lastStart));
   const total = runningTotal(data, now, { countedFor, window: season ?? undefined, customFor });
   return { now, total, week, lastWeekSummary };
 }
@@ -244,18 +240,24 @@ async function loadUser(env: Env, userId: string): Promise<UserRow> {
   return user;
 }
 
+/** The league a player is logging in: their chosen one if they're still in it, else their oldest. */
+function currentLeagueOf<T extends { id: string }>(leagues: T[], chosen: string | null | undefined): T | null {
+  return leagues.find((l) => l.id === chosen) ?? leagues[0] ?? null;
+}
+
 async function meState(env: Env, userId: string) {
   const at = new Date();
-  const [userRes, entriesRes, checkinsRes, leaguesRes, rulesRes, customRes, previousRes] = await env.DB.batch([
+  const [userRes, entriesRes, leaguesRes, rulesRes, customRes, previousRes] = await env.DB.batch([
     env.DB.prepare(
       `SELECT id, COALESCE(display_name, name) AS name, name AS google_name, display_name, email,
-              timezone, start_date, reminders_enabled, weekly_summary_enabled
+              timezone, start_date, reminders_enabled, weekly_summary_enabled, current_league_id
        FROM users WHERE id = ?`,
     ).bind(userId),
-    env.DB.prepare("SELECT user_id, date, type FROM entries WHERE user_id = ?").bind(userId),
-    env.DB.prepare("SELECT user_id, date FROM checkins WHERE user_id = ?").bind(userId),
+    env.DB.prepare("SELECT user_id, league_id, date, type FROM entries WHERE user_id = ? AND league_id IS NOT NULL").bind(
+      userId,
+    ),
     env.DB.prepare(
-      `SELECT l.id, l.name, l.season_number, l.season_start, l.season_end,
+      `SELECT l.id, l.name, l.season_number, l.season_start, l.season_end, m.joined_at,
               (SELECT COUNT(*) FROM league_members x WHERE x.league_id = l.id) AS member_count
        FROM leagues l JOIN league_members m ON m.league_id = l.id
        WHERE m.user_id = ? ORDER BY m.joined_at`,
@@ -280,17 +282,50 @@ async function meState(env: Env, userId: string) {
   );
   const rules = groupRules(rulesRes.results as unknown as RuleRow[]);
   const custom = groupCustom(customRes.results as unknown as CustomRow[]);
-  const myLeagues = leaguesRes.results as (LeagueSeasonRow & { id: string; name: string; member_count: number })[];
-  // Built-in activities to offer on Home: those at least one of your leagues counts right now.
-  // With no leagues yet, every activity is offered so Home is never empty.
-  const inPlay = new Set<ActivityType>();
-  for (const l of myLeagues) for (const t of countedAt(rules.get(l.id) ?? [], at.getTime())) inPlay.add(t);
-  const activities = myLeagues.length === 0 ? ACTIVITIES.map((a) => a.type) : ACTIVITIES.map((a) => a.type).filter((t) => inPlay.has(t));
-  const user = (userRes.results as unknown as UserRow[])[0];
-  const entries = entriesRes.results as unknown as EntryRow[];
-  const checkins = checkinsRes.results as unknown as CheckinRow[];
-  const score = scorePlayer(user, entries, checkins, at);
-  const yesterday = addDays(score.now.date, -1);
+  const myLeagues = leaguesRes.results as (LeagueSeasonRow & { id: string; name: string; member_count: number; joined_at: number })[];
+  const user = (userRes.results as unknown as (UserRow & { current_league_id: string | null })[])[0];
+  const allEntries = entriesRes.results as unknown as EntryRow[];
+  const entriesIn = (leagueId: string) => allEntries.filter((e) => e.league_id === leagueId);
+  const today = localNow(at, user.timezone ?? "UTC").date;
+  const current = currentLeagueOf(myLeagues, user.current_league_id);
+
+  const leagues = myLeagues.map((l) => {
+    const season = seasonFor(storedSeason(l), previous.get(l.id) ?? null, today);
+    const score = scorePlayer(user, entriesIn(l.id), at, {
+      joinedAt: l.joined_at,
+      rules: rules.get(l.id) ?? [],
+      season: seasonWindow(season),
+      custom: custom.get(l.id)?.all,
+    });
+    return { id: l.id, name: l.name, memberCount: l.member_count, season, score: score.total, current: l.id === current?.id, _score: score };
+  });
+
+  // Everything Home needs to log in the current league: its week, yesterday, and which activities it counts.
+  let currentView = null;
+  if (current) {
+    const s = leagues.find((l) => l.id === current.id)!._score;
+    const r = rules.get(current.id) ?? [];
+    const c = custom.get(current.id);
+    const yesterday = addDays(s.now.date, -1);
+    const joined = localNow(new Date(current.joined_at), user.timezone ?? "UTC").date;
+    const leagueStart = user.start_date && user.start_date > joined ? user.start_date : joined;
+    const counted = countedAt(r, at.getTime());
+    currentView = {
+      leagueId: current.id,
+      week: s.week,
+      yesterday: [...s.week.days, ...s.lastWeekSummary.days].find((d) => d.date === yesterday)!,
+      // Yesterday can be logged until it locks, if you were already in this league then.
+      yesterdayOpen: user.start_date !== null && yesterday >= leagueStart && canLog(yesterday, s.now),
+      // Built-in activities this league counts right now.
+      activities: ACTIVITIES.map((a) => a.type).filter((t) => counted.has(t)),
+      // Its custom activities, which of them it has turned off, and deleted ones (shown only on a day they
+      // were logged, so the entry can still be undone).
+      customActivities: c?.active ?? [],
+      customOff: [...customOffAt(r, at.getTime())],
+      customDeleted: (c?.all ?? []).filter((a) => !(c?.active ?? []).some((x) => x.id === a.id)),
+    };
+  }
+
   return {
     user: {
       id: user.id,
@@ -302,30 +337,9 @@ async function meState(env: Env, userId: string) {
       remindersEnabled: user.reminders_enabled === 1,
       weeklySummaryEnabled: user.weekly_summary_enabled === 1,
     },
-    today: score.now.date,
-    yesterdayOpen: user.start_date !== null && yesterday >= user.start_date && canLog(yesterday, score.now),
-    yesterday: [...score.week.days, ...score.lastWeekSummary.days].find((d) => d.date === yesterday)!,
-    week: score.week,
-    activities,
-    leagues: myLeagues.map(
-      (l) => {
-        const season = seasonFor(storedSeason(l), previous.get(l.id) ?? null, score.now.date);
-        const c = custom.get(l.id);
-        return {
-          id: l.id,
-          name: l.name,
-          memberCount: l.member_count,
-          season,
-          // Your score this season, under this league's rules and custom activities.
-          score: scorePlayer(user, entries, checkins, at, rules.get(l.id) ?? [], seasonWindow(season), c?.all).total,
-          // Custom activities you can log for this league, and which of them it has turned off.
-          customActivities: c?.active ?? [],
-          customOff: [...customOffAt(rules.get(l.id) ?? [], at.getTime())],
-          // Deleted ones: Home shows them only on a day they were logged, so the entry can still be undone.
-          customDeleted: (c?.all ?? []).filter((a) => !(c?.active ?? []).some((x) => x.id === a.id)),
-        };
-      },
-    ),
+    today,
+    leagues: leagues.map(({ _score, ...l }) => l),
+    current: currentView,
   };
 }
 
@@ -392,7 +406,20 @@ const TIMEZONE_CHANGE_INTERVAL_MS = 7 * 86_400_000;
 
 api.put("/me", async (c) => {
   const userId = c.get("userId");
-  const body = await readJson<{ timezone: string; reminders: boolean; weeklySummary: boolean; displayName: string | null }>(c);
+  const body = await readJson<{
+    timezone: string;
+    reminders: boolean;
+    weeklySummary: boolean;
+    displayName: string | null;
+    currentLeagueId: string;
+  }>(c);
+  if (body.currentLeagueId !== undefined) {
+    // The league Home shows and logs into.
+    if (typeof body.currentLeagueId !== "string" || !(await isMember(c.env, body.currentLeagueId, userId))) {
+      return c.json({ error: "You're not in that league." }, 400);
+    }
+    await c.env.DB.prepare("UPDATE users SET current_league_id = ? WHERE id = ?").bind(body.currentLeagueId, userId).run();
+  }
   if (body.displayName !== undefined) {
     // An empty name (or null) goes back to the name from Google.
     const name = typeof body.displayName === "string" ? body.displayName.replace(/\s+/g, " ").trim() : null;
@@ -446,11 +473,19 @@ api.put("/me", async (c) => {
 });
 
 /** Validate that `date` may be logged right now in the player's timezone. */
-async function checkLoggable(c: Context<AppEnv>, date: unknown): Promise<string | Response> {
+async function checkLoggable(c: Context<AppEnv>, date: unknown, leagueId: string): Promise<string | Response> {
   if (typeof date !== "string" || !DATE_RE.test(date)) return c.json({ error: "Invalid date" }, 400);
   const user = await loadUser(c.env, c.get("userId"));
   if (!user.timezone || !user.start_date) return c.json({ error: "Set your timezone first" }, 409);
   if (date < user.start_date) return c.json({ error: "That day is before you started playing." }, 409);
+  const member = await c.env.DB.prepare("SELECT joined_at FROM league_members WHERE league_id = ? AND user_id = ?")
+    .bind(leagueId, user.id)
+    .first<{ joined_at: number }>();
+  if (!member) return c.json({ error: "You're not in that league." }, 403);
+  // A league's scoring starts the day you joined it, so earlier days can't be logged there.
+  if (date < localNow(new Date(member.joined_at), user.timezone).date) {
+    return c.json({ error: "That day is before you joined this league." }, 409);
+  }
   const now = localNow(new Date(), user.timezone);
   if (date > now.date) return c.json({ error: "You can't log a day that hasn't happened yet." }, 409);
   if (!canLog(date, now)) {
@@ -460,72 +495,68 @@ async function checkLoggable(c: Context<AppEnv>, date: unknown): Promise<string 
 }
 
 /**
- * The daily limit for an activity this player may log: any built-in one, or a live custom activity
- * of a league they're in. Null when the activity is unknown or not theirs to log.
+ * The daily limit for an activity this player may log in a league: any built-in one, or one of that league's
+ * live custom activities. Null when the activity is unknown or not that league's.
  */
-async function loggableActivity(env: Env, userId: string, type: unknown): Promise<{ max: number | null } | null> {
+async function loggableActivity(env: Env, leagueId: string, type: unknown): Promise<{ max: number | null } | null> {
   if (isActivityType(type)) return { max: ACTIVITY_BY_TYPE[type].dailyMax };
   const id = typeof type === "string" ? customIdOf(type) : null;
   if (!id) return null;
   const row = await env.DB.prepare(
-    `SELECT a.daily_max FROM league_activities a
-     JOIN league_members m ON m.league_id = a.league_id AND m.user_id = ?
-     WHERE a.id = ? AND a.deleted_at IS NULL`,
+    "SELECT daily_max FROM league_activities WHERE id = ? AND league_id = ? AND deleted_at IS NULL",
   )
-    .bind(userId, id)
+    .bind(id, leagueId)
     .first<{ daily_max: number | null }>();
   return row ? { max: row.daily_max } : null;
 }
 
+// Entries belong to one league: the one current on Home when they were logged. They count only there.
 api.post("/entries", async (c) => {
   const userId = c.get("userId");
-  const body = await readJson<{ date: string; type: string }>(c);
-  const activity = await loggableActivity(c.env, userId, body.type);
+  const body = await readJson<{ date: string; type: string; leagueId: string }>(c);
+  if (typeof body.leagueId !== "string" || !(await isMember(c.env, body.leagueId, userId))) {
+    return c.json({ error: "Pick a league to log in." }, 400);
+  }
+  const activity = await loggableActivity(c.env, body.leagueId, body.type);
   if (!activity || typeof body.type !== "string") return c.json({ error: "Unknown activity" }, 400);
-  const date = await checkLoggable(c, body.date);
+  const date = await checkLoggable(c, body.date, body.leagueId);
   if (date instanceof Response) return date;
 
   const max = activity.max;
   const id = crypto.randomUUID();
   // The count check and insert run as one statement so concurrent taps can't exceed the cap.
   const insert = await c.env.DB.prepare(
-    `INSERT INTO entries (id, user_id, date, type, created_at)
-     SELECT ?1, ?2, ?3, ?4, ?5
-     WHERE ?6 IS NULL OR (SELECT COUNT(*) FROM entries WHERE user_id = ?2 AND date = ?3 AND type = ?4) < ?6`,
+    `INSERT INTO entries (id, user_id, league_id, date, type, created_at)
+     SELECT ?1, ?2, ?7, ?3, ?4, ?5
+     WHERE ?6 IS NULL OR (SELECT COUNT(*) FROM entries WHERE user_id = ?2 AND league_id = ?7 AND date = ?3 AND type = ?4) < ?6`,
   )
-    .bind(id, userId, date, body.type, Date.now(), max)
+    .bind(id, userId, date, body.type, Date.now(), max, body.leagueId)
     .run();
   if (insert.meta.changes === 0) {
     return c.json({ error: "You've hit today's limit for that one." }, 409);
   }
-  await c.env.DB.prepare("INSERT OR IGNORE INTO checkins (user_id, date) VALUES (?, ?)").bind(userId, date).run();
-  notifyLeaguesOf(c, userId);
+  c.executionCtx.waitUntil(notifyLeague(c.env, body.leagueId));
   return c.json(await meState(c.env, userId));
 });
 
 api.post("/entries/remove", async (c) => {
   const userId = c.get("userId");
-  const body = await readJson<{ date: string; type: string }>(c);
+  const body = await readJson<{ date: string; type: string; leagueId: string }>(c);
   // Removing only ever touches the player's own entries, so any activity type will do, including a custom
   // activity a commissioner has since deleted.
   if (typeof body.type !== "string" || !(isActivityType(body.type) || customIdOf(body.type))) {
     return c.json({ error: "Unknown activity" }, 400);
   }
-  const date = await checkLoggable(c, body.date);
+  if (typeof body.leagueId !== "string") return c.json({ error: "Pick a league." }, 400);
+  const date = await checkLoggable(c, body.date, body.leagueId);
   if (date instanceof Response) return date;
   await c.env.DB.prepare(
     `DELETE FROM entries WHERE id = (
-       SELECT id FROM entries WHERE user_id = ? AND date = ? AND type = ? ORDER BY created_at DESC LIMIT 1)`,
+       SELECT id FROM entries WHERE user_id = ? AND league_id = ? AND date = ? AND type = ? ORDER BY created_at DESC LIMIT 1)`,
   )
-    .bind(userId, date, body.type)
+    .bind(userId, body.leagueId, date, body.type)
     .run();
-  // A day counts as logged only while it has at least one entry.
-  await c.env.DB.prepare(
-    "DELETE FROM checkins WHERE user_id = ?1 AND date = ?2 AND NOT EXISTS (SELECT 1 FROM entries WHERE user_id = ?1 AND date = ?2)",
-  )
-    .bind(userId, date)
-    .run();
-  notifyLeaguesOf(c, userId);
+  c.executionCtx.waitUntil(notifyLeague(c.env, body.leagueId));
   return c.json(await meState(c.env, userId));
 });
 
@@ -602,7 +633,10 @@ api.post("/leagues", async (c) => {
   const body = await readJson<{ name: string }>(c);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   if (name.length < 1 || name.length > 60) return c.json({ error: "League name must be 1–60 characters" }, 400);
-  return c.json({ id: await createLeague(c.env, userId, name) });
+  const id = await createLeague(c.env, userId, name);
+  // A new league becomes the one you're playing in.
+  await c.env.DB.prepare("UPDATE users SET current_league_id = ? WHERE id = ?").bind(id, userId).run();
+  return c.json({ id });
 });
 
 // Commissioners and co-commissioners can rename the league.
@@ -696,19 +730,12 @@ async function leagueScores(
   season: Season,
 ) {
   const leagueId = league.id;
-  const [usersRes, entriesRes, checkinsRes, rulesRes, customRes] = await env.DB.batch([
+  const [usersRes, entriesRes, rulesRes, customRes] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT u.id, COALESCE(u.display_name, u.name) AS name, u.email, u.timezone, u.start_date, m.role
+      `SELECT u.id, COALESCE(u.display_name, u.name) AS name, u.email, u.timezone, u.start_date, m.role, m.joined_at
        FROM league_members m JOIN users u ON u.id = m.user_id WHERE m.league_id = ?`,
     ).bind(leagueId),
-    env.DB.prepare(
-      `SELECT e.user_id, e.date, e.type FROM entries e JOIN league_members m ON m.user_id = e.user_id
-       WHERE m.league_id = ?`,
-    ).bind(leagueId),
-    env.DB.prepare(
-      `SELECT ch.user_id, ch.date FROM checkins ch JOIN league_members m ON m.user_id = ch.user_id
-       WHERE m.league_id = ?`,
-    ).bind(leagueId),
+    env.DB.prepare("SELECT user_id, league_id, date, type FROM entries WHERE league_id = ?").bind(leagueId),
     env.DB.prepare("SELECT league_id, effective_at, disabled FROM league_rule_changes WHERE league_id = ?").bind(
       leagueId,
     ),
@@ -718,13 +745,12 @@ async function leagueScores(
   ]);
   const custom = groupCustom(customRes.results as unknown as CustomRow[]).get(leagueId) ?? { all: [], active: [] };
   const entries = entriesRes.results as unknown as EntryRow[];
-  const checkins = checkinsRes.results as unknown as CheckinRow[];
   const rules = groupRules(rulesRes.results as unknown as RuleRow[]).get(leagueId) ?? [];
-  const users = usersRes.results as unknown as (UserRow & { role: string })[];
+  const users = usersRes.results as unknown as (UserRow & { role: string; joined_at: number })[];
   const window = seasonWindow(season);
   const standings = users
     .map((u) => {
-      const s = scorePlayer(u, entries, checkins, at, rules, window, custom.all);
+      const s = scorePlayer(u, entries, at, { joinedAt: u.joined_at, rules, season: window, custom: custom.all });
       const role: LeagueRole = u.id === league.owner_id ? "commissioner" : u.role === "co" ? "co" : "member";
       return { userId: u.id, name: u.name, role, score: s.total };
     })
@@ -924,8 +950,8 @@ api.get("/leagues/:id/ws", async (c) => {
   return c.env.LEAGUE_ROOM.get(c.env.LEAGUE_ROOM.idFromName(leagueId)).fetch(c.req.raw);
 });
 
-// The commissioner can delete the league for everyone: its board, seasons, rules, and custom activities, along
-// with entries logged for those custom activities (they count nowhere else). Players' other logs are kept.
+// The commissioner can delete the league for everyone: its board, seasons, rules, custom activities, and
+// everything logged in it. Players' logs in other leagues are kept.
 api.delete("/leagues/:id", async (c) => {
   const userId = c.get("userId");
   const leagueId = c.req.param("id");
@@ -933,9 +959,8 @@ api.delete("/leagues/:id", async (c) => {
     return c.json({ error: "Only the commissioner can delete the league." }, 403);
   }
   await c.env.DB.batch([
-    c.env.DB.prepare(
-      "DELETE FROM entries WHERE type IN (SELECT 'custom:' || id FROM league_activities WHERE league_id = ?)",
-    ).bind(leagueId),
+    // Entries belong to one league, so the league's go with it.
+    c.env.DB.prepare("DELETE FROM entries WHERE league_id = ?").bind(leagueId),
     // Members, rule changes, custom activities, and past seasons cascade from the league row.
     c.env.DB.prepare("DELETE FROM leagues WHERE id = ?").bind(leagueId),
   ]);
@@ -986,9 +1011,15 @@ api.post("/invites/:code/join", async (c) => {
     .bind(c.req.param("code"))
     .first<{ id: string }>();
   if (!league) return c.json({ error: "This invite link is not valid." }, 404);
-  await c.env.DB.prepare("INSERT OR IGNORE INTO league_members (league_id, user_id, joined_at) VALUES (?, ?, ?)")
+  const joined = await c.env.DB.prepare(
+    "INSERT OR IGNORE INTO league_members (league_id, user_id, joined_at) VALUES (?, ?, ?)",
+  )
     .bind(league.id, userId, Date.now())
     .run();
+  // Joining a league makes it the one you're playing in.
+  if (joined.meta.changes > 0) {
+    await c.env.DB.prepare("UPDATE users SET current_league_id = ? WHERE id = ?").bind(league.id, userId).run();
+  }
   c.executionCtx.waitUntil(notifyLeague(c.env, league.id));
   return c.json({ id: league.id });
 });
@@ -1004,60 +1035,79 @@ function rankOf(scores: number[], score: number): number {
   return scores.filter((s) => s > score).length + 1;
 }
 
-/** Last week's facts for one player, ready to write up. `weekStart` is the Monday that started it. */
-async function weeklyFacts(env: Env, user: SummaryUser, weekStart: string, at: Date): Promise<WeekFacts> {
-  const [entriesRes, checkinsRes, leaguesRes, customRes] = await env.DB.batch([
-    env.DB.prepare("SELECT user_id, date, type FROM entries WHERE user_id = ?").bind(user.id),
-    env.DB.prepare("SELECT user_id, date FROM checkins WHERE user_id = ?").bind(user.id),
-    env.DB.prepare(
-      `SELECT l.id, l.name, l.owner_id, l.season_number, l.season_start, l.season_end
-       FROM leagues l JOIN league_members m ON m.league_id = l.id WHERE m.user_id = ? ORDER BY m.joined_at`,
-    ).bind(user.id),
-    env.DB.prepare(
-      `SELECT ${CUSTOM_COLUMNS} FROM league_activities a
-       JOIN league_members m ON m.league_id = a.league_id WHERE m.user_id = ?`,
-    ).bind(user.id),
-  ]);
-  const entries = entriesRes.results as unknown as EntryRow[];
-  const checkins = checkinsRes.results as unknown as CheckinRow[];
+/**
+ * Last week, league by league, for one player: each league's log, scored by its rules, with the player's
+ * season score and rank as of Sunday. Leagues they joined after the week ended are left out.
+ */
+async function weeklyFacts(env: Env, user: SummaryUser, weekStart: string, at: Date): Promise<WeekFacts[]> {
+  const leaguesRes = await env.DB.prepare(
+    `SELECT l.id, l.name, l.owner_id, l.season_number, l.season_start, l.season_end, m.joined_at
+     FROM leagues l JOIN league_members m ON m.league_id = l.id WHERE m.user_id = ? ORDER BY m.joined_at`,
+  )
+    .bind(user.id)
+    .all<LeagueSeasonRow & { id: string; name: string; owner_id: string; joined_at: number }>();
   const tz = user.timezone ?? "UTC";
   const today = localNow(at, tz).date;
-  const data = {
-    startDate: user.start_date ?? today,
-    entries,
-    checkins: new Set(checkins.map((ch) => ch.date)),
-  };
-  const customLabels = new Map(
-    (customRes.results as unknown as CustomRow[]).map((r) => [customType(r.id), r.label] as const),
-  );
-  // Each league as of the summarized week's last day: the season the player was in then, scored through Sunday.
   const weekEnd = addDays(weekStart, 6);
-  const leagues: WeekFacts["leagues"] = [];
-  for (const l of leaguesRes.results as unknown as (LeagueSeasonRow & { id: string; name: string; owner_id: string })[]) {
+  const sections: WeekFacts[] = [];
+  for (const l of leaguesRes.results) {
+    const joined = localNow(new Date(l.joined_at), tz).date;
+    if (joined > weekEnd) continue;
+    // The season the player was in on Sunday, scored through Sunday.
     const season = seasonFor(storedSeason(l), await lastArchivedSeason(env, l.id), weekEnd);
     const upToSunday: Season = { ...season, end: season.end && season.end < weekEnd ? season.end : weekEnd };
-    const { standings } = await leagueScores(env, l, at, upToSunday);
+    const { standings, rules, custom } = await leagueScores(env, l, at, upToSunday);
     const mine = standings.find((s) => s.userId === user.id);
     if (!mine) continue;
-    leagues.push({
-      name: l.name,
-      season: season.number,
-      seasonEnded: season.end === weekEnd,
-      score: mine.score,
-      // A rank in a league of one says nothing.
-      rank: standings.length > 1 ? rankOf(standings.map((s) => s.score), mine.score) : null,
-      of: standings.length,
-    });
+    const entries = (
+      await env.DB.prepare("SELECT user_id, league_id, date, type FROM entries WHERE user_id = ? AND league_id = ?")
+        .bind(user.id, l.id)
+        .all<EntryRow>()
+    ).results;
+    const userStart = user.start_date ?? today;
+    const data = {
+      startDate: joined > userStart ? joined : userStart,
+      entries,
+      checkins: new Set(entries.map((e) => e.date)),
+    };
+    const sundayNight = localMidnightUtc(addDays(weekEnd, 1), tz) - 1;
+    sections.push(
+      weekFacts({
+        data,
+        weekStart,
+        today,
+        counted: countedAt(rules, sundayNight),
+        custom: custom.all.filter((a) => !customOffAt(rules, sundayNight).has(a.type)),
+        league: {
+          name: l.name,
+          season: season.number,
+          seasonEnded: season.end === weekEnd,
+          score: mine.score,
+          // A rank in a league of one says nothing.
+          rank: standings.length > 1 ? rankOf(standings.map((s) => s.score), mine.score) : null,
+          of: standings.length,
+        },
+      }),
+    );
   }
-  return weekFacts({ data, weekStart, today, customLabels, leagues });
+  return sections;
 }
 
-/** Write and send one player's weekly summary. Falls back to a plain recap if the AI is unavailable. */
+/**
+ * Write and send one player's weekly summary: a section per league, each with its own recap (a plain one if
+ * the AI is unavailable). Sends nothing if the player had no league that week.
+ */
 async function sendWeeklySummary(env: Env, user: SummaryUser, weekStart: string, at: Date) {
   const facts = await weeklyFacts(env, user, weekStart, at);
-  const written = await aiSummary(env, facts);
-  await env.EMAIL.send(summaryEmail(user, facts, written ?? fallbackSummary(facts)));
-  return { facts, usedAi: written !== null };
+  if (facts.length === 0) return { sent: false, usedAi: false };
+  const written = await Promise.all(facts.map((f) => aiSummary(env, f)));
+  await env.EMAIL.send(
+    summaryEmail(
+      user,
+      facts.map((f, i) => ({ facts: f, summary: written[i] ?? fallbackSummary(f) })),
+    ),
+  );
+  return { sent: true, usedAi: written.every((w) => w !== null) };
 }
 
 const SUMMARY_USER_COLUMNS =
@@ -1123,7 +1173,8 @@ api.post("/me/weekly-summary", async (c) => {
     .bind(userId, String(at.getTime()), at.getTime())
     .run();
   const lastWeek = addDays(weekStart(localNow(at, user.timezone).date), -7);
-  const { usedAi } = await sendWeeklySummary(c.env, user, lastWeek, at);
+  const { sent, usedAi } = await sendWeeklySummary(c.env, user, lastWeek, at);
+  if (!sent) return c.json({ error: "There's nothing to summarize yet: you weren't in a league last week." }, 409);
   return c.json({ ok: true, sentTo: user.email, usedAi });
 });
 

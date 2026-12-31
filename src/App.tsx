@@ -7,29 +7,12 @@ import { JoinPage } from "./pages/Join";
 import { SettingsPage } from "./pages/Settings";
 import { LegalFooter, PrivacyPage, TermsPage } from "./pages/Legal";
 
-const HOME_LEAGUE_KEY = "quittah.homeLeague";
-
 type State = { status: "loading" } | { status: "signed-out" } | { status: "error"; message: string } | { status: "ready"; me: Me };
 
 export function App() {
   const path = usePath();
   const [state, setState] = useState<State>({ status: "loading" });
-  // Which league's season score Home shows, when you're in more than one. Remembered on this device.
-  const [homeLeagueId, setHomeLeagueId] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(HOME_LEAGUE_KEY);
-    } catch {
-      return null;
-    }
-  });
-  function chooseHomeLeague(id: string) {
-    setHomeLeagueId(id);
-    try {
-      localStorage.setItem(HOME_LEAGUE_KEY, id);
-    } catch {
-      // Private browsing can refuse storage; the choice still holds for this visit.
-    }
-  }
+
 
   const load = useCallback(async () => {
     try {
@@ -85,7 +68,6 @@ export function App() {
 
   const { me } = state;
   const setMe = (next: Me) => setState({ status: "ready", me: next });
-  const homeLeague = me.leagues.find((l) => l.id === homeLeagueId) ?? me.leagues[0] ?? null;
 
   let page;
   const leagueMatch = path.match(/^\/leagues\/([^/]+)$/);
@@ -93,8 +75,7 @@ export function App() {
   if (leagueMatch) page = <LeaguePage id={decodeURIComponent(leagueMatch[1])} me={me} onLeft={load} />;
   else if (joinMatch) page = <JoinPage code={decodeURIComponent(joinMatch[1])} onJoined={load} />;
   else if (path === "/settings") page = <SettingsPage me={me} setMe={setMe} />;
-  else page = <Home me={me} setMe={setMe} league={homeLeague} />;
-  const onHome = !leagueMatch && !joinMatch && path !== "/settings";
+  else page = <Home me={me} setMe={setMe} />;
 
   return (
     <div className="app">
@@ -103,18 +84,6 @@ export function App() {
           Quittah
         </Link>
         <nav className="topnav">
-          {onHome && me.leagues.length > 1 && homeLeague && (
-            <select
-              className="league-picker"
-              aria-label="League shown on Home"
-              value={homeLeague.id}
-              onChange={(e) => chooseHomeLeague(e.target.value)}
-            >
-              {me.leagues.map((l) => (
-                <option key={l.id} value={l.id}>{l.name}</option>
-              ))}
-            </select>
-          )}
           <Link href="/settings" className="avatar-link" aria-label="Settings">
             <Avatar name={me.user.name} size={34} />
           </Link>

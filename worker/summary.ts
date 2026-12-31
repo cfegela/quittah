@@ -1,4 +1,5 @@
-import { ACTIVITY_BY_TYPE, ACTIVITY_GROUPS, WEEKLY_START_POINTS, isActivityType, pointsFor } from "../shared/rules";
+import { ACTIVITY_BY_TYPE, ACTIVITY_GROUPS, WEEKLY_START_POINTS, isActivityType, pointsFor, type ActivityType } from "../shared/rules";
+import { customPoints, type CustomActivity } from "../shared/custom";
 import { addDays, summarizeWeek, type PlayerData } from "../shared/week";
 import type { Env } from "./env";
 import type { LocalClock } from "./reminders";
@@ -18,38 +19,52 @@ export function dueWeeklySummary(clock: LocalClock): string | null {
   return addDays(clock.date, -7);
 }
 
+/** One league's week for one player. Each league is scored and summarized separately. */
 export interface WeekFacts {
   weekStart: string;
   weekEnd: string;
-  /** Activity points for the week (built-in activities, before the weekly 500). */
+  /** Activity points for the week in this league (its counted activities, before the weekly 500). */
   points: number;
   /** The same for the week before, or null if the player hadn't started yet. */
   previousPoints: number | null;
   daysLogged: number;
   days: { day: string; points: number; logged: boolean }[];
   activities: { label: string; group: string; count: number; points: number }[];
-  /** League-only activities, by name. They count only in their league, so no points here. */
-  leagueActivities: { label: string; count: number }[];
-  /** Each league, as of the week's last day: the season the player was in, their score in it, and their rank. */
-  leagues: { name: string; season: number; seasonEnded: boolean; score: number; rank: number | null; of: number }[];
+  /** This league's custom activities, by name, with their points. */
+  leagueActivities: { label: string; count: number; points: number }[];
+  /** The league as of the week's last day: the season the player was in, their score in it, and their rank. */
+  league: LeagueStanding;
+}
+
+export interface LeagueStanding {
+  name: string;
+  season: number;
+  seasonEnded: boolean;
+  score: number;
+  /** Null in a league of one, where a rank says nothing. */
+  rank: number | null;
+  of: number;
 }
 
 /**
- * The facts a summary is written from. `data` is the player's full log; `customLabels` maps
- * custom activity types ("custom:<id>") to their names.
+ * The facts a league's summary is written from. `data` is the player's log in that league; `counted` is the
+ * built-in activities it counts and `custom` its custom activities.
  */
 export function weekFacts(opts: {
   data: PlayerData;
   weekStart: string;
   today: string;
-  customLabels: Map<string, string>;
-  leagues: WeekFacts["leagues"];
+  counted?: ReadonlySet<ActivityType>;
+  custom?: readonly CustomActivity[];
+  league: LeagueStanding;
 }): WeekFacts {
-  const { data, weekStart, today, customLabels } = opts;
+  const { data, weekStart, today, counted } = opts;
+  const custom = opts.custom ?? [];
   const now = { date: today, hour: 12 };
-  const week = summarizeWeek(weekStart, data, now);
+  const week = summarizeWeek(weekStart, data, now, counted, custom);
   const prevStart = addDays(weekStart, -7);
-  const previous = addDays(prevStart, 6) >= data.startDate ? summarizeWeek(prevStart, data, now) : null;
+  const previous = addDays(prevStart, 6) >= data.startDate ? summarizeWeek(prevStart, data, now, counted, custom) : null;
+  const customByType = new Map(custom.map((a) => [a.type, a] as const));
 
   const totals = new Map<string, { count: number; points: number }>();
   for (const d of week.days) {
@@ -57,7 +72,9 @@ export function weekFacts(opts: {
       if (!n) continue;
       const t = totals.get(type) ?? { count: 0, points: 0 };
       t.count += n;
-      if (isActivityType(type)) t.points += pointsFor(type, n, d.date);
+      if (isActivityType(type) && (!counted || counted.has(type))) t.points += pointsFor(type, n, d.date);
+      const def = customByType.get(type);
+      if (def) t.points += customPoints(def, n);
       totals.set(type, t);
     }
   }
@@ -70,8 +87,8 @@ export function weekFacts(opts: {
     })
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   const leagueActivities = [...totals]
-    .filter(([type]) => customLabels.has(type))
-    .map(([type, t]) => ({ label: customLabels.get(type)!, count: t.count }))
+    .filter(([type]) => customByType.has(type))
+    .map(([type, t]) => ({ label: customByType.get(type)!.label, count: t.count, points: t.points }))
     .sort((a, b) => b.count - a.count);
 
   return {
@@ -83,7 +100,7 @@ export function weekFacts(opts: {
     days: week.days.map((d, i) => ({ day: DAY_NAMES[i], points: d.points, logged: d.checkedIn })),
     activities,
     leagueActivities,
-    leagues: opts.leagues,
+    league: opts.league,
   };
 }
 
@@ -96,7 +113,7 @@ Everyone also gets 500 points every Monday; that bonus isn't part of the activit
 Write a short, warm recap of the player's week from the facts given, in the second person.
 - About 100 to 150 words, in two short paragraphs, then one line that starts with "This week, try:" and gives one small, concrete suggestion.
 - Notice what went well first. Mention trends against the week before when it helps.
-- Use only the facts and totals given. Never add up or compute numbers yourself, and don't invent reasons.
+- Use only the facts and totals given. Never add up or compute numbers yourself, and don't invent reasons. When you mention the week's overall result, quote the net activity points exactly as given.
 - Be encouraging and matter-of-fact. Never shame, scold, moralize, or diagnose. No medical, legal, or drug-use advice beyond gentle, general encouragement.
 - Plain text only: no greeting, no sign-off, no markdown, no emoji, no headings, no bullet points.`;
 
@@ -105,7 +122,7 @@ export function factsPrompt(f: WeekFacts): string {
   const lines = [
     `Week: ${f.weekStart} to ${f.weekEnd}.`,
     `Days logged: ${f.daysLogged} of 7.`,
-    `Activity points this week: ${f.points}.`,
+    `Net activity points this week (earned minus lost): ${f.points}.`,
     f.previousPoints === null ? "No week before to compare with (new player)." : `Activity points the week before: ${f.previousPoints}.`,
     `Points by day: ${f.days.map((d) => `${d.day} ${d.logged ? d.points : "not logged"}`).join(", ")}.`,
   ];
@@ -122,8 +139,10 @@ export function factsPrompt(f: WeekFacts): string {
   if (lost.length) lines.push(`Points lost: ${lost.reduce((n, a) => n + a.points, 0)} in total, from ${list(lost)}.`);
   if (even.length) lines.push(`Logged with no net points: ${list(even)}.`);
   if (f.leagueActivities.length) {
-    // Their names are written by commissioners, so only the count goes to the model.
-    lines.push(`League-only activities logged: ${f.leagueActivities.reduce((n, a) => n + a.count, 0)} times.`);
+    // Their names are written by commissioners, so only counts and points go to the model.
+    const n = f.leagueActivities.reduce((sum, a) => sum + a.count, 0);
+    const pts = f.leagueActivities.reduce((sum, a) => sum + a.points, 0);
+    lines.push(`League-only activities (names not shared): logged ${n} times, ${signed(pts)} points in total.`);
   }
   return lines.join("\n");
 }
@@ -218,47 +237,61 @@ function formatRange(from: string, to: string): string {
   return `${fmt(from)} – ${fmt(to)}`;
 }
 
-export function summaryEmail(
-  user: { name: string; email: string; unsubscribe_token: string },
-  facts: WeekFacts,
-  summary: string,
-) {
+/** One league's part of the Monday email: its facts and the recap written from them. */
+export interface SummarySection {
+  facts: WeekFacts;
+  summary: string;
+}
+
+export function summaryEmail(user: { name: string; email: string; unsubscribe_token: string }, sections: SummarySection[]) {
   const first = user.name.trim().split(/\s+/)[0] || "there";
   const unsubscribe = `${SITE}/email/unsubscribe-summary?t=${user.unsubscribe_token}`;
-  const range = formatRange(facts.weekStart, facts.weekEnd);
+  const { weekStart, weekEnd } = sections[0].facts;
+  const range = formatRange(weekStart, weekEnd);
   const subject = `Your Week As A Quittah: ${range}`;
-  const paragraphs = summary.split(/\n\s*\n|\n/).map((p) => p.trim()).filter(Boolean);
   const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
-  const stats: [string, string][] = [
-    ["Activity points", signed(facts.points)],
-    ...(facts.previousPoints !== null ? ([["Week before", signed(facts.previousPoints)]] as [string, string][]) : []),
-    ["Days logged", `${facts.daysLogged} of 7`],
-    // e.g. "Book Club · Season 2: 1,250 · 2nd of 5", or "… Season 1 final" when the season ended that Sunday.
-    ...facts.leagues.map((l): [string, string] => [
-      `${shortName(l.name)} · Season ${l.season}${l.seasonEnded ? " final" : ""}`,
-      `${l.score.toLocaleString("en-US")}${l.rank !== null ? ` · ${ordinal(l.rank)} of ${l.of}` : ""}`,
-    ]),
-  ];
+  const parts = sections.map(({ facts, summary }) => {
+    const l = facts.league;
+    const title = `${shortName(l.name, 40)} · Season ${l.season}${l.seasonEnded ? " final" : ""}`;
+    const paragraphs = summary.split(/\n\s*\n|\n/).map((p) => p.trim()).filter(Boolean);
+    const stats: [string, string][] = [
+      ["Activity points", signed(facts.points)],
+      ...(facts.previousPoints !== null ? ([["Week before", signed(facts.previousPoints)]] as [string, string][]) : []),
+      ["Days logged", `${facts.daysLogged} of 7`],
+      [`Season ${l.season} score`, `${l.score.toLocaleString("en-US")}${l.rank !== null ? ` · ${ordinal(l.rank)} of ${l.of}` : ""}`],
+    ];
+    return { title, paragraphs, stats };
+  });
 
   const text = `Hi ${first},
 
 Here's your week, ${range}.
 
-${paragraphs.join("\n\n")}
-
-${stats.map(([k, v]) => `${k}: ${v}`).join("\n")}
+${parts
+  .map((p) => `${p.title.toUpperCase()}\n\n${p.paragraphs.join("\n\n")}\n\n${p.stats.map(([k, v]) => `${k}: ${v}`).join("\n")}`)
+  .join("\n\n")}
 
 Open Quittah: ${SITE}/
 
 This recap was written by AI from the activities you logged.
 Turn off weekly summaries: ${unsubscribe}`;
 
-  const statRows = stats
+  const statRows = (stats: [string, string][]) =>
+    stats
+      .map(
+        ([k, v]) =>
+          `<tr><td style="padding:6px 12px 6px 0;color:#b3abcf;font-size:14px;word-break:break-word">${escapeHtml(k)}</td><td align="right" style="padding:6px 0;font-weight:800;font-size:14px;color:#fbf1dc;white-space:nowrap">${escapeHtml(v)}</td></tr>`,
+      )
+      .join("");
+  const sectionRows = parts
     .map(
-      ([k, v]) =>
-        `<tr><td style="padding:6px 12px 6px 0;color:#b3abcf;font-size:14px;word-break:break-word">${escapeHtml(k)}</td><td align="right" style="padding:6px 0;font-weight:800;font-size:14px;color:#fbf1dc;white-space:nowrap">${escapeHtml(v)}</td></tr>`,
+      (p) => `<tr><td style="padding:8px 0 6px;font-size:15px;font-weight:900;color:#ffc53d;word-break:break-word">${escapeHtml(p.title)}</td></tr>
+        ${p.paragraphs.map((x) => `<tr><td style="font-size:16px;line-height:1.55;padding-bottom:12px">${escapeHtml(x)}</td></tr>`).join("\n        ")}
+        <tr><td style="padding:4px 0 20px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #3a3566;border-bottom:1px solid #3a3566">${statRows(p.stats)}</table>
+        </td></tr>`,
     )
-    .join("");
+    .join("\n        ");
   const html = `<!doctype html>
 <html><body style="margin:0;background:#16142e;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#fbf1dc">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#16142e;padding:32px 16px">
@@ -272,10 +305,7 @@ Turn off weekly summaries: ${unsubscribe}`;
         </td></tr>
         <tr><td style="font-size:13px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#b3abcf;padding-bottom:6px">Your week · ${escapeHtml(range)}</td></tr>
         <tr><td style="font-size:16px;line-height:1.5;padding-bottom:12px">Hi ${escapeHtml(first)},</td></tr>
-        ${paragraphs.map((p) => `<tr><td style="font-size:16px;line-height:1.55;padding-bottom:12px">${escapeHtml(p)}</td></tr>`).join("\n        ")}
-        <tr><td style="padding:8px 0 20px">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #3a3566;border-bottom:1px solid #3a3566">${statRows}</table>
-        </td></tr>
+        ${sectionRows}
         <tr><td align="center" style="text-align:center">
           <a href="${SITE}/" style="display:inline-block;background:#ffc53d;color:#2a1300;font-weight:800;text-decoration:none;padding:12px 22px;border-radius:999px">Open Quittah</a>
         </td></tr>

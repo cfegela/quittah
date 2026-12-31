@@ -71,29 +71,65 @@ interface Candidate {
   unsubscribe_token: string;
 }
 
-/** Cron entry point: email every active, opted-in player whose reminder is due. */
+/**
+ * Which reminder a player should get right now, if any, and for which leagues. Each league is logged
+ * separately, so a reminder goes out when any league that day is still unlogged; leagues only count from the
+ * day the player joined them.
+ */
+export function dueLeagueReminder(
+  clock: LocalClock,
+  startDate: string,
+  leagues: { name: string; joined: string; logged: Set<string> }[],
+): { kind: ReminderKind; date: string; leagues: string[] } | null {
+  let due: { kind: ReminderKind; date: string; leagues: string[] } | null = null;
+  for (const l of leagues) {
+    const r = dueReminder(clock, l.joined > startDate ? l.joined : startDate, l.logged);
+    if (!r) continue;
+    if (!due) due = { ...r, leagues: [l.name] };
+    else if (due.kind === r.kind && due.date === r.date) due.leagues.push(l.name);
+  }
+  return due;
+}
+
+/** Cron entry point: email every active, opted-in player with a league that still needs logging. */
 export async function sendDueReminders(env: Env, at = new Date()): Promise<{ sent: number; failed: number }> {
   const since = addDays(at.toISOString().slice(0, 10), -ACTIVE_WINDOW_DAYS);
   const recentCutoff = at.getTime() - ACTIVE_WINDOW_DAYS * 86_400_000;
-  const [usersRes, checkinsRes] = await env.DB.batch([
+  const [usersRes, leaguesRes, loggedRes] = await env.DB.batch([
     // "Active" = logged something recently, or signed up recently.
     env.DB.prepare(
       `SELECT id, COALESCE(display_name, name) AS name, email, timezone, start_date, unsubscribe_token FROM users
        WHERE reminders_enabled = 1 AND timezone IS NOT NULL AND start_date IS NOT NULL AND unsubscribe_token IS NOT NULL
-         AND (created_at >= ? OR EXISTS (SELECT 1 FROM checkins c WHERE c.user_id = users.id AND c.date >= ?))`,
+         AND (created_at >= ? OR EXISTS (SELECT 1 FROM entries e WHERE e.user_id = users.id AND e.date >= ?))`,
     ).bind(recentCutoff, since),
-    env.DB.prepare("SELECT user_id, date FROM checkins WHERE date >= ?").bind(addDays(since, 12)),
+    env.DB.prepare(
+      "SELECT m.user_id, m.league_id, m.joined_at, l.name FROM league_members m JOIN leagues l ON l.id = m.league_id",
+    ),
+    env.DB.prepare("SELECT DISTINCT user_id, league_id, date FROM entries WHERE date >= ? AND league_id IS NOT NULL").bind(
+      addDays(since, 12),
+    ),
   ]);
-  const checkins = new Map<string, Set<string>>();
-  for (const row of checkinsRes.results as { user_id: string; date: string }[]) {
-    if (!checkins.has(row.user_id)) checkins.set(row.user_id, new Set());
-    checkins.get(row.user_id)!.add(row.date);
+  const logged = new Map<string, Set<string>>();
+  for (const row of loggedRes.results as { user_id: string; league_id: string; date: string }[]) {
+    const key = `${row.user_id}|${row.league_id}`;
+    if (!logged.has(key)) logged.set(key, new Set());
+    logged.get(key)!.add(row.date);
+  }
+  const memberships = new Map<string, { league_id: string; joined_at: number; name: string }[]>();
+  for (const row of leaguesRes.results as { user_id: string; league_id: string; joined_at: number; name: string }[]) {
+    if (!memberships.has(row.user_id)) memberships.set(row.user_id, []);
+    memberships.get(row.user_id)!.push(row);
   }
 
   let sent = 0;
   let failed = 0;
   for (const user of usersRes.results as unknown as Candidate[]) {
-    const due = dueReminder(localClock(at, user.timezone), user.start_date, checkins.get(user.id) ?? new Set());
+    const leagues = (memberships.get(user.id) ?? []).map((m) => ({
+      name: m.name,
+      joined: localClock(new Date(m.joined_at), user.timezone).date,
+      logged: logged.get(`${user.id}|${m.league_id}`) ?? new Set<string>(),
+    }));
+    const due = dueLeagueReminder(localClock(at, user.timezone), user.start_date, leagues);
     if (!due) continue;
     // Claim the reminder first so overlapping runs can't double-send.
     const claim = await env.DB.prepare(
@@ -103,7 +139,8 @@ export async function sendDueReminders(env: Env, at = new Date()): Promise<{ sen
       .run();
     if (claim.meta.changes === 0) continue;
     try {
-      await env.EMAIL.send(reminderEmail(user, due.kind));
+      // Naming leagues only helps when there's more than one.
+      await env.EMAIL.send(reminderEmail(user, due.kind, leagues.length > 1 ? due.leagues : []));
       sent++;
     } catch (err) {
       failed++;
@@ -118,19 +155,31 @@ export async function sendDueReminders(env: Env, at = new Date()): Promise<{ sen
   return { sent, failed };
 }
 
+/** "Book Club", "Book Club and Default", "A, B, and C". */
+function listNames(names: string[]): string {
+  if (names.length <= 2) return names.join(" and ");
+  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
 
-export function reminderEmail(user: Pick<Candidate, "name" | "email" | "unsubscribe_token">, kind: ReminderKind) {
+export function reminderEmail(
+  user: Pick<Candidate, "name" | "email" | "unsubscribe_token">,
+  kind: ReminderKind,
+  /** Leagues still to log, when the player is in more than one. */
+  leagues: string[] = [],
+) {
   const first = user.name.trim().split(/\s+/)[0] || "there";
   const unsubscribe = `${SITE}/email/unsubscribe?t=${user.unsubscribe_token}`;
   const link = kind === "evening" ? `${SITE}/` : `${SITE}/?day=yesterday`;
   const subject = kind === "evening" ? "Log your day on Quittah" : "Yesterday isn’t logged yet. You have until midnight";
+  const where = leagues.length ? ` in ${listNames(leagues)}` : "";
   const lead =
     kind === "evening"
-      ? "You haven’t logged today yet. Take a few seconds to record your day."
-      : "Yesterday still isn’t logged. You can add to it until midnight tonight.";
+      ? `You haven’t logged today${where} yet. Take a few seconds to record your day.`
+      : `Yesterday still isn’t logged${where}. You can add to it until midnight tonight.`;
   const button = kind === "evening" ? "Log today" : "Log yesterday";
 
   const text = `Hi ${first},

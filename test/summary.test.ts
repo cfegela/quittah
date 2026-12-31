@@ -35,12 +35,12 @@ describe("weekFacts", () => {
     data,
     weekStart: "2026-12-28",
     today: "2027-01-04",
-    customLabels: new Map([["custom:abc", "Walk the dog"]]),
-    leagues: [{ name: "Book Club", season: 2, seasonEnded: false, score: 1234, rank: 2, of: 5 }],
+    custom: [{ id: "abc", type: "custom:abc", label: "Walk the dog", unit: "time", firstPoints: 25, afterPoints: 25, dailyMax: null }],
+    league: { name: "Book Club", season: 2, seasonEnded: false, score: 1234, rank: 2, of: 5 },
   });
 
   it("totals the week's activity points and compares with the week before", () => {
-    expect(facts.points).toBe(50 - 50 + 50); // exercise x2, a drink, a salad
+    expect(facts.points).toBe(50 - 50 + 50 + 25); // exercise x2, a drink, a salad, the league's walk
     expect(facts.previousPoints).toBe(50);
     expect(facts.daysLogged).toBe(3);
     expect(facts.days.map((d) => d.day)).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
@@ -48,11 +48,22 @@ describe("weekFacts", () => {
 
   it("lists activities by how often they were logged, with league-only ones apart", () => {
     expect(facts.activities[0]).toMatchObject({ label: "Physical Exercise", count: 2, points: 50 });
-    expect(facts.leagueActivities).toEqual([{ label: "Walk the dog", count: 1 }]);
+    expect(facts.leagueActivities).toEqual([{ label: "Walk the dog", count: 1, points: 25 }]);
+  });
+
+  it("counts only the activities the league counts", () => {
+    const noDrinks = weekFacts({
+      data,
+      weekStart: "2026-12-28",
+      today: "2027-01-04",
+      counted: new Set(["exercise", "salad"]),
+      league: { name: "L", season: 1, seasonEnded: false, score: 0, rank: null, of: 1 },
+    });
+    expect(noDrinks.points).toBe(50 + 50); // the drink doesn't count here
   });
 
   it("has no week before for a player who just started", () => {
-    const fresh = weekFacts({ ...{ data: { ...data, startDate: "2026-12-28" } }, weekStart: "2026-12-28", today: "2027-01-04", customLabels: new Map(), leagues: [] });
+    const fresh = weekFacts({ data: { ...data, startDate: "2026-12-28" }, weekStart: "2026-12-28", today: "2027-01-04", league: { name: "L", season: 1, seasonEnded: false, score: 0, rank: null, of: 1 } });
     expect(fresh.previousPoints).toBeNull();
   });
 
@@ -61,7 +72,7 @@ describe("weekFacts", () => {
     expect(prompt).toContain("Physical Exercise");
     expect(prompt).not.toContain("Walk the dog");
     expect(prompt).not.toContain("Book Club");
-    expect(prompt).toContain("League-only activities logged: 1 times.");
+    expect(prompt).toContain("League-only activities (names not shared): logged 1 times, +25 points in total.");
   });
 });
 
@@ -78,8 +89,13 @@ describe("summary email", () => {
     data: { startDate: "2026-12-28", entries: [], checkins: new Set() },
     weekStart: "2026-12-28",
     today: "2027-01-04",
-    customLabels: new Map(),
-    leagues: [{ name: "<b>Crew</b>", season: 1, seasonEnded: true, score: 900, rank: 1, of: 3 }],
+    league: { name: "<b>Crew</b>", season: 1, seasonEnded: true, score: 900, rank: 1, of: 3 },
+  });
+  const other = weekFacts({
+    data: { startDate: "2026-12-28", entries: [{ date: "2026-12-29", type: "salad" }], checkins: new Set(["2026-12-29"]) },
+    weekStart: "2026-12-28",
+    today: "2027-01-04",
+    league: { name: "Default", season: 3, seasonEnded: false, score: 550, rank: null, of: 1 },
   });
 
   it("falls back to a plain recap", () => {
@@ -87,12 +103,20 @@ describe("summary email", () => {
   });
 
   it("escapes league names and links its own unsubscribe", () => {
-    const mail = summaryEmail({ name: "Sam Lee", email: "sam@example.com", unsubscribe_token: "a".repeat(32) }, facts, "A good week.\n\nThis week, try: rest.");
+    const mail = summaryEmail({ name: "Sam Lee", email: "sam@example.com", unsubscribe_token: "a".repeat(32) }, [
+      { facts, summary: "A good week.\n\nThis week, try: rest." },
+      { facts: other, summary: fallbackSummary(other) },
+    ]);
     expect(mail.subject).toBe("Your Week As A Quittah: Dec 28 – Jan 3");
     expect(mail.html).toContain("&#60;b&#62;Crew&#60;/b&#62;");
     expect(mail.html).not.toContain("<b>Crew</b>");
     expect(mail.text).toContain("Hi Sam,");
-    expect(mail.text).toContain("<b>Crew</b> · Season 1 final: 900 · 1st of 3");
+    // A section per league, each with its own recap and score.
+    expect(mail.text).toContain("<B>CREW</B> · SEASON 1 FINAL");
+    expect(mail.text).toContain("Season 1 score: 900 · 1st of 3");
+    expect(mail.text).toContain("DEFAULT · SEASON 3");
+    expect(mail.text).toContain("Season 3 score: 550");
+    expect(mail.text).not.toContain("550 · ");
     expect(mail.headers["List-Unsubscribe"]).toContain("/email/unsubscribe-summary?t=");
   });
 });

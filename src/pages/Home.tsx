@@ -10,24 +10,58 @@ import { Link, navigate } from "../router";
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export function Home({ me, setMe, league }: { me: Me; setMe: (m: Me) => void; league: Me["leagues"][number] | null }) {
+export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
+  const league = me.leagues.find((l) => l.current) ?? null;
+  return (
+    <div className="stack">
+      {me.current && league ? (
+        <LeagueLog me={me} current={me.current} league={league} setMe={setMe} />
+      ) : (
+        <section className="card">
+          <h2>Start a League</h2>
+          <p className="muted">Logs and scores live in a league. Create one below, or join one with an invite link.</p>
+        </section>
+      )}
+      <Leagues me={me} setMe={setMe} />
+    </div>
+  );
+}
+
+/** Your score and the day's logging, for the current league. Everything logged here counts only in it. */
+function LeagueLog({
+  me,
+  current,
+  league,
+  setMe,
+}: {
+  me: Me;
+  current: NonNullable<Me["current"]>;
+  league: Me["leagues"][number];
+  setMe: (m: Me) => void;
+}) {
   const yesterday = addDays(me.today, -1);
   // Reminder emails link to /?day=yesterday.
   const [selected, setSelected] = useState<"today" | "yesterday">(() =>
     new URLSearchParams(window.location.search).get("day") === "yesterday" ? "yesterday" : "today",
   );
-  const date = selected === "yesterday" && me.yesterdayOpen ? yesterday : me.today;
+  const date = selected === "yesterday" && current.yesterdayOpen ? yesterday : me.today;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Yesterday may belong to last week (on Mondays), so the server sends it separately.
-  const day: DaySummary = date === yesterday ? me.yesterday : me.week.days.find((d) => d.date === date)!;
-  const yesterdayPending = me.yesterdayOpen && !me.yesterday.checkedIn;
-  const loggedDays = me.week.days.filter((d) => d.checkedIn).length;
-  // Only activities one of your leagues counts, plus any already logged on this day so they can be undone.
-  const inPlay = new Set(me.activities);
-  const shown = ACTIVITIES.filter((a) => inPlay.has(a.type) || (day.counts[a.type] ?? 0) > 0);
+  const day: DaySummary = date === yesterday ? current.yesterday : current.week.days.find((d) => d.date === date)!;
+  const yesterdayPending = current.yesterdayOpen && !current.yesterday.checkedIn;
+  const loggedDays = current.week.days.filter((d) => d.checkedIn).length;
+  // Only activities this league counts, plus any already logged on this day so they can be undone.
+  const counted = new Set(current.activities);
+  const shown = ACTIVITIES.filter((a) => counted.has(a.type) || (day.counts[a.type] ?? 0) > 0);
+  // Its custom activities, plus any turned off or deleted that were logged on this day.
+  const customShown = [
+    ...current.customActivities.filter((a) => !current.customOff.includes(a.type) || (day.counts[a.type] ?? 0) > 0),
+    ...current.customDeleted.filter((a) => (day.counts[a.type] ?? 0) > 0),
+  ];
   const [collapsed, toggleSection] = useCollapsedSections();
+  const leagueId = current.leagueId;
 
   async function run(fn: () => Promise<Me>) {
     setBusy(true);
@@ -42,30 +76,21 @@ export function Home({ me, setMe, league }: { me: Me; setMe: (m: Me) => void; le
   }
 
   return (
-    <div className="stack">
+    <>
       <section className="score-hero" aria-label="Your score">
         <div className="score-top">
           <WeekRing logged={loggedDays} />
           <div className="score-text">
-            {league ? (
-              <>
-                <div className="score-label">
-                  {league.name} · Season {league.season.number}
-                </div>
-                <div className={`score-big ${league.score < 0 ? "neg" : ""}`}>{league.score.toLocaleString()}</div>
-              </>
-            ) : (
-              <>
-                <div className="score-label">This week</div>
-                <div className={`score-big ${me.week.total < 0 ? "neg" : ""}`}>{me.week.total.toLocaleString()}</div>
-              </>
-            )}
+            <div className="score-label">
+              {league.name} · Season {league.season.number}
+            </div>
+            <div className={`score-big ${league.score < 0 ? "neg" : ""}`}>{league.score.toLocaleString()}</div>
             <div className="score-days">
               {loggedDays} of 7 days logged
             </div>
           </div>
         </div>
-        <WeekStrip days={me.week.days} today={me.today} />
+        <WeekStrip days={current.week.days} today={me.today} />
       </section>
 
       {yesterdayPending && selected === "today" && (
@@ -85,8 +110,8 @@ export function Home({ me, setMe, league }: { me: Me; setMe: (m: Me) => void; le
               aria-selected={selected === "yesterday"}
               className={selected === "yesterday" ? "on" : ""}
               onClick={() => setSelected("yesterday")}
-              disabled={!me.yesterdayOpen}
-              title={me.yesterdayOpen ? undefined : "Yesterday was before you started"}
+              disabled={!current.yesterdayOpen}
+              title={current.yesterdayOpen ? undefined : "Yesterday was before you joined this league"}
             >
               Yesterday
             </button>
@@ -111,10 +136,10 @@ export function Home({ me, setMe, league }: { me: Me; setMe: (m: Me) => void; le
                     unit={a.unit}
                     dailyMax={a.dailyMax}
                     count={count}
-                    next={pointsFor(a.type, count + 1, date) - pointsFor(a.type, count, date)}
+                    next={counted.has(a.type) ? pointsFor(a.type, count + 1, date) - pointsFor(a.type, count, date) : 0}
                     busy={busy}
-                    onAdd={() => run(() => api.addEntry(date, a.type))}
-                    onRemove={() => run(() => api.removeEntry(date, a.type))}
+                    onAdd={() => run(() => api.addEntry(leagueId, date, a.type))}
+                    onRemove={() => run(() => api.removeEntry(leagueId, date, a.type))}
                   />
                 );
               })}
@@ -122,49 +147,33 @@ export function Home({ me, setMe, league }: { me: Me; setMe: (m: Me) => void; le
           </section>
         ))}
 
-        {me.leagues
-          .map((l) => ({
-            ...l,
-            // Custom activities the league counts, plus any already logged on this day so they can be undone
-            // (even ones the league has since turned off or deleted).
-            customActivities: [
-              ...l.customActivities.filter((a) => !l.customOff.includes(a.type) || (day.counts[a.type] ?? 0) > 0),
-              ...l.customDeleted.filter((a) => (day.counts[a.type] ?? 0) > 0),
-            ],
-          }))
-          .filter((l) => l.customActivities.length > 0)
-          .map((l) => (
-            <section key={l.id} className="activity-group custom" aria-label={`${l.name} activities`}>
-              <GroupLabel
-                id={`league-${l.id}`}
-                label={`${l.name} Only`}
-                open={!collapsed.has(`league:${l.id}`)}
-                onToggle={() => toggleSection(`league:${l.id}`)}
-              />
-              <ul className="activities" id={`league-${l.id}`} hidden={collapsed.has(`league:${l.id}`)}>
-                {l.customActivities.map((a) => {
-                  const count = day.counts[a.type] ?? 0;
-                  const deleted = l.customDeleted.some((d) => d.id === a.id);
-                  return (
-                    <ActivityRow
-                      key={a.id}
-                      emoji={<Flag category={categoryOf(a)} />}
-                      label={a.label}
-                      rule={describeCustom(a)}
-                      unit={a.unit}
-                      dailyMax={a.dailyMax}
-                      count={count}
-                      next={customPoints(a, count + 1) - customPoints(a, count)}
-                      busy={busy}
-                      addDisabledReason={deleted ? "This activity was deleted" : undefined}
-                      onAdd={() => run(() => api.addEntry(date, a.type))}
-                      onRemove={() => run(() => api.removeEntry(date, a.type))}
-                    />
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
+        {customShown.length > 0 && (
+          <section className="activity-group custom" aria-label="Custom activities">
+            <GroupLabel id="group-custom" label="Custom" open={!collapsed.has("custom")} onToggle={() => toggleSection("custom")} />
+            <ul className="activities" id="group-custom" hidden={collapsed.has("custom")}>
+              {customShown.map((a) => {
+                const count = day.counts[a.type] ?? 0;
+                const deleted = current.customDeleted.some((d) => d.id === a.id);
+                return (
+                  <ActivityRow
+                    key={a.id}
+                    emoji={<Flag category={categoryOf(a)} />}
+                    label={a.label}
+                    rule={describeCustom(a)}
+                    unit={a.unit}
+                    dailyMax={a.dailyMax}
+                    count={count}
+                    next={customPoints(a, count + 1) - customPoints(a, count)}
+                    busy={busy}
+                    addDisabledReason={deleted ? "This activity was deleted" : undefined}
+                    onAdd={() => run(() => api.addEntry(leagueId, date, a.type))}
+                    onRemove={() => run(() => api.removeEntry(leagueId, date, a.type))}
+                  />
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
         {error && <p className="error">{error}</p>}
 
@@ -176,9 +185,7 @@ export function Home({ me, setMe, league }: { me: Me; setMe: (m: Me) => void; le
           )}
         </div>
       </section>
-
-      <Leagues me={me} />
-    </div>
+    </>
   );
 }
 
@@ -302,8 +309,24 @@ function dayTitle(d: DaySummary): string {
   }
 }
 
-function Leagues({ me }: { me: Me }) {
+/** Your leagues: the current one (what Home shows and logs into) is marked; Select switches to another. */
+function Leagues({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   const [creating, setCreating] = useState(false);
+  const [switching, setSwitching] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function select(id: string) {
+    setSwitching(id);
+    setError(null);
+    try {
+      setMe(await api.setCurrentLeague(id));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not switch leagues");
+    } finally {
+      setSwitching(null);
+    }
+  }
 
   return (
     <section className="card">
@@ -314,26 +337,36 @@ function Leagues({ me }: { me: Me }) {
         <ul className="league-list">
           {me.leagues.map((l) => (
             <li key={l.id}>
-              <div className="league-row">
+              <div className={`league-row ${l.current ? "current" : ""}`}>
                 <span className="league-name">{l.name}</span>
-                <Link href={`/leagues/${l.id}`} className="btn btn-small league-view">
-                  View
-                </Link>
+                <span className="league-actions">
+                  {l.current ? (
+                    <span className="current-badge">Current</span>
+                  ) : (
+                    <button className="btn btn-ghost btn-small" disabled={switching !== null} onClick={() => select(l.id)}>
+                      {switching === l.id ? "…" : "Select"}
+                    </button>
+                  )}
+                  <Link href={`/leagues/${l.id}`} className="btn btn-small league-view">
+                    View
+                  </Link>
+                </span>
               </div>
             </li>
           ))}
         </ul>
       )}
+      {error && <p className="error">{error}</p>}
       <button className="link-button add-custom" onClick={() => setCreating(true)}>
         + Create New League
       </button>
-      {creating && <CreateLeagueModal onClose={() => setCreating(false)} />}
+      {creating && <CreateLeagueModal onClose={() => setCreating(false)} setMe={setMe} />}
     </section>
   );
 }
 
 /** Name a new league; creating it opens its page, where you can invite players. */
-function CreateLeagueModal({ onClose }: { onClose: () => void }) {
+function CreateLeagueModal({ onClose, setMe }: { onClose: () => void; setMe: (m: Me) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -350,6 +383,8 @@ function CreateLeagueModal({ onClose }: { onClose: () => void }) {
     setError(null);
     try {
       const { id } = await api.createLeague(name.trim());
+      // The new league is now your current one.
+      setMe(await api.me());
       navigate(`/leagues/${id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create league");
