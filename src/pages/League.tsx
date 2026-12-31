@@ -106,7 +106,7 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
         </p>
         {winners.length > 0 && (
           <div className="season-winner">
-            <span className="season-winner-label">{winners.length === 1 ? "Season champion" : "Season champions"}</span>
+            <span className="season-winner-label">{winners.length === 1 ? "Season Champion" : "Season Champions"}</span>
             {winners.map((w) => (
               <span key={w.userId} className="player-name"><FitName name={w.name} /></span>
             ))}
@@ -131,7 +131,7 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
       <MembersCard view={view} onChanged={load} />
 
       <section className="card">
-        <h2>Invite players</h2>
+        <h2>Invite Players</h2>
         <p className="muted small">Anyone with this link can join after signing in with Google.</p>
         <div className="invite">
           <input readOnly value={inviteUrl} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />

@@ -114,7 +114,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           .filter((l) => l.customActivities.length > 0)
           .map((l) => (
             <section key={l.id} className="activity-group custom" aria-label={`${l.name} activities`}>
-              <h3 className="group-label">{l.name} only</h3>
+              <h3 className="group-label">{l.name} Only</h3>
               <ul className="activities">
                 {l.customActivities.map((a) => {
                   const count = day.counts[a.type] ?? 0;
@@ -296,7 +296,7 @@ function Leagues({ me }: { me: Me }) {
 
   return (
     <section className="card">
-      <h2>Your leagues</h2>
+      <h2>Your Leagues</h2>
       {me.leagues.length === 0 ? (
         <p className="muted">You're not in a league yet. Start one and send the invite link to your crew.</p>
       ) : (

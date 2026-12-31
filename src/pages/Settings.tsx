@@ -67,7 +67,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
       </section>
 
       <section className="card">
-        <h2>Reminder emails</h2>
+        <h2>Reminder Emails</h2>
         <label className="toggle-row">
           <span>
             <strong>Remind me to log</strong>
@@ -94,7 +94,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
       </section>
 
       <section className="card">
-        <h2>How scoring works</h2>
+        <h2>How Scoring Works</h2>
         <ul className="rules">
           <li>Your score is a running total. Every Monday at 12:00am you get <strong>{WEEKLY_START_POINTS}</strong> more points.</li>
           {ACTIVITIES.map((a) => (
@@ -107,7 +107,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
       </section>
 
       <section className="card danger-zone">
-        <h2>Delete my account</h2>
+        <h2>Delete My Account</h2>
         <p className="muted small">
           Permanently removes your profile, everything you've logged, and your league memberships. Leagues you created
           pass to another member. This can't be undone.
