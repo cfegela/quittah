@@ -98,7 +98,7 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
         <ul className="rules">
           <li>Your score is a running total. Every Monday at 12:00am you get <strong>{WEEKLY_START_POINTS}</strong> more points.</li>
           {ACTIVITIES.map((a) => (
-            <li key={a.type} className={`rule-item ${a.group}`}><ActivityIcon type={a.type} /> <strong>{a.label}:</strong> {a.rule}</li>
+            <li key={a.type} className={`rule-item ${a.group}`}><ActivityIcon type={a.type} /> <strong>{a.label}:</strong> {a.rule}<span className="rule-about">{a.about}</span></li>
           ))}
           <li className="rule-item extra"><ExtraIcon name="clock" /> You can log today or yesterday.</li>
           <li className="rule-item extra"><ExtraIcon name="once" /> Do not double dip activities.</li>

@@ -203,7 +203,10 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .activity-group.moderation .activity-tile { color: var(--gold); }
 .activity-group.negative .activity-tile { color: #ff8f8f; }
 /* Settings' rules list: the icon inline with the text, in its group's color. */
-.rule-item .activity-icon { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; margin-right: 2px; }
+.rule-about { display: block; margin: 1px 0 0; color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
+/* Hanging indent: the icon sits in the left gutter so wrapped lines and the description align with the text. */
+.rule-item { position: relative; padding-left: 26px; }
+.rule-item .activity-icon { position: absolute; left: 0; top: 0.2em; width: 18px; height: 18px; }
 .rule-item.positive .activity-icon { color: var(--good); }
 .rule-item.moderation .activity-icon { color: var(--gold); }
 .rule-item.negative .activity-icon { color: #ff8f8f; }
