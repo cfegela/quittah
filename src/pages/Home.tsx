@@ -146,9 +146,6 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
           ) : (
             <span className="pending">{selected === "today" ? "Today" : "Yesterday"} isn’t logged yet.</span>
           )}
-          <p className="hint">
-            You can log today or yesterday. Each day stays open until midnight the next day.
-          </p>
         </div>
       </section>
 

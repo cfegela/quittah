@@ -163,16 +163,23 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 /* Logging */
 .log-header {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin: -6px 0 6px; border-bottom: 1px solid var(--line);
+  margin: 0 0 16px;
 }
-.day-tabs { display: flex; gap: 20px; }
+/* Today / Yesterday as a segmented control: the chosen day is a filled ember pill. */
+.day-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
 .day-tabs button {
-  font: inherit; font-size: 1rem; font-weight: 800; color: var(--muted); background: none; cursor: pointer;
-  border: 0; border-bottom: 3px solid transparent; height: 48px; padding: 0;
+  font: inherit; font-size: 0.95rem; font-weight: 800; color: var(--muted); background: none; cursor: pointer;
+  border: 0; border-radius: 999px; height: 40px; padding: 0 16px;
 }
-.day-tabs button.on { color: var(--text); font-weight: 900; border-bottom-color: var(--ember); }
+.day-tabs button:not(.on):not(:disabled):hover { color: var(--text); }
+.day-tabs button.on { color: #2a1300; font-weight: 900; background: linear-gradient(135deg, var(--gold), var(--ember)); }
+.day-tabs button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .day-tabs button:disabled { opacity: 0.4; cursor: not-allowed; }
-.day-points { font-weight: 900; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 360px) {
+  .day-tabs button { font-size: 0.88rem; padding: 0 10px; }
+  .day-points { font-size: 1rem; }
+}
+.day-points { white-space: nowrap; font-weight: 900; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .pos { color: var(--good); }
 .neg { color: var(--bad); }
 
