@@ -485,5 +485,5 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 @media (prefers-reduced-motion: reduce) { .past-seasons summary::after { transition: none; } }
 
 /* Leave League and, for the commissioner, Delete League, side by side at the bottom of the league page. */
-.league-exit { display: flex; flex-wrap: wrap; gap: 10px; }
+.league-exit { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .delete-league { border-color: rgba(255, 122, 122, 0.55); }
