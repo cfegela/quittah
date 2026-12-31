@@ -41,7 +41,7 @@ export interface ActivityDef {
 
 const ACTIVITY_LIST: ActivityDef[] = [
   { type: "drink", group: "negative", label: "Alcoholic Drinks", unit: "drink", emoji: "🍺", dailyMax: null, rule: "−50 each", about: "Beer, spirits, cocktails, or any wine that isn't red." },
-  { type: "social", group: "negative", label: "Social & Network Media", unit: "30 min", emoji: "📱", dailyMax: null, rule: "−25 per 30 min", about: "Time scrolling social apps, news feeds, and video sites." },
+  { type: "social", group: "negative", label: "Social & Network Media", unit: "30 min", emoji: "📱", dailyMax: null, rule: "−25 per 30 min", about: "Time scrolling social apps, network news, and video sites." },
   { type: "hobbies", group: "positive", label: "Hobbies", unit: "30 min", emoji: "🎨", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Something you enjoy making or doing: music, art, crafts, games, gardening." },
   { type: "restaurant", group: "negative", label: "Restaurant Meals", unit: "meal", emoji: "🍔", dailyMax: null, rule: "−50 each", about: "Eating out, takeout, or delivery." },
   // In moderation: the first of the day earns points, every one after costs them.
@@ -49,7 +49,7 @@ const ACTIVITY_LIST: ActivityDef[] = [
   { type: "wine", group: "moderation", label: "Red Wine", unit: "glass", emoji: "🍷", dailyMax: null, rule: "+50 first glass of the day, −50 after", about: "A glass of red, with dinner or on its own." },
   { type: "exercise", group: "positive", label: "Physical Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Workouts, walks, sports, yoga: anything that gets you moving." },
   { type: "reading", group: "positive", label: "Read Books", unit: "30 min", emoji: "📚", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Books in print, on a screen, or as audiobooks." },
-  { type: "meds", group: "positive", label: "Healthcare & Wellbeing", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day", about: "Taking your medications, a doctor or therapy visit, or other care for your health." },
+  { type: "meds", group: "positive", label: "Healthcare & Wellbeing", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day", about: "Taking your medications, a doctor or therapy visit, or other care for physical or mental health." },
   { type: "sleep", group: "positive", label: "Sleep 8 Hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day", about: "A full night of at least 8 hours." },
   { type: "salad", group: "positive", label: "Eat Salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+50, once a day", about: "A real salad, as a meal or a side." },
   { type: "chores", group: "positive", label: "Chores & Adulting", unit: "30 min", emoji: "🧹", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Cleaning, laundry, errands, bills, and other life admin." },
