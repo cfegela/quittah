@@ -318,11 +318,9 @@ async function meState(env: Env, userId: string) {
       yesterdayOpen: user.start_date !== null && yesterday >= leagueStart && canLog(yesterday, s.now),
       // Built-in activities this league counts right now.
       activities: ACTIVITIES.map((a) => a.type).filter((t) => counted.has(t)),
-      // Its custom activities, which of them it has turned off, and deleted ones (shown only on a day they
-      // were logged, so the entry can still be undone).
+      // Its live custom activities, and which of them it has turned off.
       customActivities: c?.active ?? [],
       customOff: [...customOffAt(r, at.getTime())],
-      customDeleted: (c?.all ?? []).filter((a) => !(c?.active ?? []).some((x) => x.id === a.id)),
     };
   }
 

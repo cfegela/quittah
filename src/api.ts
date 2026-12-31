@@ -40,8 +40,6 @@ export interface Me {
     customActivities: CustomActivity[];
     /** Custom activity types it has turned off. */
     customOff: string[];
-    /** Custom activities it has deleted; shown only on a day one was logged, so it can be undone. */
-    customDeleted: CustomActivity[];
   } | null;
 }
 

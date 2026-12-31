@@ -80,7 +80,7 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 - Commissioners and co-commissioners can rename a league from the league page ("Edit name").
 - The commissioner can delete a league for everyone ("Delete League", after a confirmation). Its members, rules, custom activities, past seasons, and entries logged for its custom activities go with it; players' other logs stay.
 - The player who creates a league is its **commissioner**. They can promote members to **co-commissioner**. Co-commissioners can change scoring, but only the commissioner can add or remove co-commissioners. If the commissioner leaves or deletes their account, a co-commissioner takes over, or else the longest-standing member.
-- Commissioners choose which activities count in their league on the league page. Leaderboards score each player under that league's rules. The Home page's total always counts every activity, and the league list shows your score in each league. Home only offers the built-in activities that at least one of your leagues counts (every activity if you're in no league yet), plus any you've already logged that day so you can undo them.
+- Commissioners choose which activities count in their league on the league page. Leaderboards score each player under that league's rules. Home shows only the activities your current league has turned on: its counted built-in activities and its live custom activities.
 - Rule changes are stored in `league_rule_changes` (what's turned **off**, so new activities count by default). The current week always uses the current rules. Each past week uses the rules in effect when that week ended in the player's timezone (`shared/leagueRules.ts`).
 
 ## Custom activities
@@ -88,8 +88,8 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 - Commissioners and co-commissioners can add up to 20 custom activities to a league from the Scoring card ("+ Add Custom Activity"). Each has a name, a type (Cut back, In moderation, or Do more), points (25, 50, or 100), increments (each time or per 30 min), and a limit (none; 1x/day or 2x/day for each-time activities; 1, 2 or 3 hrs/day for per-30-min ones). "In moderation" can't be 1x/day.
 - Custom activities show a flag in their type's color: red for Cut back, yellow for In moderation, green for Do more.
 - Players log a league's custom activities on Home while it's their current league (under Custom). They count only in that league.
-- Each custom activity has a checkbox on the Scoring card, like the built-in ones. Turning one off works the same way: it stops counting from this week on, past weeks keep the rules they had, and it's stored with the other rule changes as `custom:<id>` in `league_rule_changes.disabled`. Home hides a custom activity that's turned off unless it was already logged that day.
-- Deleting a custom activity stops new logs. Entries already logged keep counting, so past standings don't change. Custom activities live in `league_activities`; their entries use the type `custom:<id>` (`shared/custom.ts`).
+- Each custom activity has a checkbox on the Scoring card, like the built-in ones. Turning one off works the same way: it stops counting from this week on, past weeks keep the rules they had, and it's stored with the other rule changes as `custom:<id>` in `league_rule_changes.disabled`. Home hides a custom activity that's turned off.
+- Deleting a custom activity removes it from Home and stops new logs. Entries already logged keep counting, so past standings don't change. Custom activities live in `league_activities`; their entries use the type `custom:<id>` (`shared/custom.ts`).
 
 ## Seasons
 

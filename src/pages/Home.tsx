@@ -52,14 +52,10 @@ function LeagueLog({
   const day: DaySummary = date === yesterday ? current.yesterday : current.week.days.find((d) => d.date === date)!;
   const yesterdayPending = current.yesterdayOpen && !current.yesterday.checkedIn;
   const loggedDays = current.week.days.filter((d) => d.checkedIn).length;
-  // Only activities this league counts, plus any already logged on this day so they can be undone.
+  // Only the activities this league has turned on: its counted built-ins and its live custom activities.
   const counted = new Set(current.activities);
-  const shown = ACTIVITIES.filter((a) => counted.has(a.type) || (day.counts[a.type] ?? 0) > 0);
-  // Its custom activities, plus any turned off or deleted that were logged on this day.
-  const customShown = [
-    ...current.customActivities.filter((a) => !current.customOff.includes(a.type) || (day.counts[a.type] ?? 0) > 0),
-    ...current.customDeleted.filter((a) => (day.counts[a.type] ?? 0) > 0),
-  ];
+  const shown = ACTIVITIES.filter((a) => counted.has(a.type));
+  const customShown = current.customActivities.filter((a) => !current.customOff.includes(a.type));
   const [collapsed, toggleSection] = useCollapsedSections();
   const leagueId = current.leagueId;
 
@@ -136,7 +132,7 @@ function LeagueLog({
                     unit={a.unit}
                     dailyMax={a.dailyMax}
                     count={count}
-                    next={counted.has(a.type) ? pointsFor(a.type, count + 1, date) - pointsFor(a.type, count, date) : 0}
+                    next={pointsFor(a.type, count + 1, date) - pointsFor(a.type, count, date)}
                     busy={busy}
                     onAdd={() => run(() => api.addEntry(leagueId, date, a.type))}
                     onRemove={() => run(() => api.removeEntry(leagueId, date, a.type))}
@@ -153,7 +149,6 @@ function LeagueLog({
             <ul className="activities" id="group-custom" hidden={collapsed.has("custom")}>
               {customShown.map((a) => {
                 const count = day.counts[a.type] ?? 0;
-                const deleted = current.customDeleted.some((d) => d.id === a.id);
                 return (
                   <ActivityRow
                     key={a.id}
@@ -165,7 +160,6 @@ function LeagueLog({
                     count={count}
                     next={customPoints(a, count + 1) - customPoints(a, count)}
                     busy={busy}
-                    addDisabledReason={deleted ? "This activity was deleted" : undefined}
                     onAdd={() => run(() => api.addEntry(leagueId, date, a.type))}
                     onRemove={() => run(() => api.removeEntry(leagueId, date, a.type))}
                   />
@@ -200,8 +194,6 @@ function ActivityRow(props: {
   /** Points the next entry would add (negative if it costs points). */
   next: number;
   busy: boolean;
-  /** Set when more can't be logged for a reason other than the daily limit, e.g. the activity was deleted. */
-  addDisabledReason?: string;
   onAdd: () => void;
   onRemove: () => void;
 }) {
@@ -225,8 +217,8 @@ function ActivityRow(props: {
         <button
           className={`round add ${next < 0 ? "costs" : "earns"}`}
           aria-label={`Log one ${unit} (${formatPoints(next)})`}
-          title={props.addDisabledReason ?? (atMax ? "Daily limit reached" : `${formatPoints(next)} points`)}
-          disabled={busy || atMax || props.addDisabledReason !== undefined}
+          title={atMax ? "Daily limit reached" : `${formatPoints(next)} points`}
+          disabled={busy || atMax}
           onClick={props.onAdd}
         >
           +
