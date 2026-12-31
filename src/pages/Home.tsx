@@ -99,7 +99,7 @@ export function Home({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
                     unit={a.unit}
                     dailyMax={a.dailyMax}
                     count={count}
-                    next={pointsFor(a.type, count + 1) - pointsFor(a.type, count)}
+                    next={pointsFor(a.type, count + 1, date) - pointsFor(a.type, count, date)}
                     busy={busy}
                     onAdd={() => run(() => api.addEntry(date, a.type))}
                     onRemove={() => run(() => api.removeEntry(date, a.type))}

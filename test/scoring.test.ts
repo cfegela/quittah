@@ -9,7 +9,7 @@ import {
   validateCustom,
   type CustomChoices,
 } from "../shared/custom";
-import { dayPoints, pointsFor, type ActivityType } from "../shared/rules";
+import { dayPoints, MEDS_PER_30_MIN_FROM, pointsFor, type ActivityType } from "../shared/rules";
 import { addDays, canLog, isLocked, isSunday, localNow, runningTotal, summarizeWeek, sundaysBetween, weekStart } from "../shared/week";
 
 describe("pointsFor", () => {
@@ -39,13 +39,22 @@ describe("pointsFor", () => {
     expect(pointsFor("social", 3)).toBe(-75); // no daily cap
     expect(pointsFor("reading", 4)).toBe(100);
     expect(pointsFor("reading", 6)).toBe(100);
-    expect(pointsFor("meds", 1)).toBe(50);
+    expect(pointsFor("meds", 1)).toBe(25);
+    expect(pointsFor("meds", 3)).toBe(50);
     expect(pointsFor("chores", 1)).toBe(25);
     expect(pointsFor("chores", 5)).toBe(50);
     expect(pointsFor("sleep", 1)).toBe(50);
   });
   it("sums a perfect day to 600", () => {
-    expect(dayPoints({ thc: 1, wine: 1, exercise: 4, reading: 4, hobbies: 4, meds: 1, sleep: 1, salad: 1, sex: 1 })).toBe(600);
+    expect(dayPoints({ thc: 1, wine: 1, exercise: 4, reading: 4, hobbies: 4, meds: 2, sleep: 1, salad: 1, sex: 1 })).toBe(600);
+  });
+  it("keeps Healthcare & Wellbeing at +50 once a day before the change", () => {
+    expect(pointsFor("meds", 1, "2026-12-30")).toBe(50);
+    expect(pointsFor("meds", 2, "2026-12-30")).toBe(50);
+    expect(pointsFor("meds", 1, MEDS_PER_30_MIN_FROM)).toBe(25);
+    expect(pointsFor("meds", 2, MEDS_PER_30_MIN_FROM)).toBe(50);
+    expect(dayPoints({ meds: 1 }, undefined, "2026-12-01")).toBe(50);
+    expect(dayPoints({ meds: 1 }, undefined, "2027-01-04")).toBe(25);
   });
 });
 

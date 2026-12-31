@@ -49,7 +49,7 @@ const ACTIVITY_LIST: ActivityDef[] = [
   { type: "wine", group: "moderation", label: "Red Wine", unit: "glass", emoji: "🍷", dailyMax: null, rule: "+50 first glass of the day, −50 after", about: "A glass of red, with dinner or on its own." },
   { type: "exercise", group: "positive", label: "Physical Exercise", unit: "30 min", emoji: "🏃", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Workouts, walks, sports, yoga: anything that gets you moving." },
   { type: "reading", group: "positive", label: "Read Books", unit: "30 min", emoji: "📚", dailyMax: 4, rule: "+25 per 30 min, up to 2 hrs", about: "Books in print, on a reader, or as audiobooks." },
-  { type: "meds", group: "positive", label: "Healthcare & Wellbeing", unit: "day", emoji: "💊", dailyMax: 1, rule: "+50, once a day", about: "Taking your medications, a doctor or therapy visit, or other care for physical or mental health." },
+  { type: "meds", group: "positive", label: "Healthcare & Wellbeing", unit: "30 min", emoji: "💊", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Taking your medications, a doctor or therapy visit, or other care for physical or mental health." },
   { type: "sleep", group: "positive", label: "Sleep 8 Hours", unit: "night", emoji: "😴", dailyMax: 1, rule: "+50, once a day", about: "A full night of at least 8 hours." },
   { type: "salad", group: "positive", label: "Eat Salad", unit: "salad", emoji: "🥗", dailyMax: 1, rule: "+50, once a day", about: "A real salad, as a meal or a side." },
   { type: "chores", group: "positive", label: "Chores & Adulting", unit: "30 min", emoji: "🧹", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Cleaning, laundry, errands, bills, and other life admin." },
@@ -74,8 +74,14 @@ export function isActivityType(v: unknown): v is ActivityType {
 /** Entries per activity on one day, keyed by entry type (built-in activity types and custom ones). */
 export type DayCounts = { [type: string]: number | undefined };
 
-/** Points earned for `count` entries of one activity on a single day. */
-export function pointsFor(type: ActivityType, count: number): number {
+/**
+ * Healthcare & Wellbeing became +25 per 30 min (up to 1 hr) on this local date. Earlier days keep the old
+ * +50 once a day, so the change never lowers anyone's past points.
+ */
+export const MEDS_PER_30_MIN_FROM = "2026-12-31";
+
+/** Points earned for `count` entries of one activity on a single day. Pass the local date when a rule changed over time. */
+export function pointsFor(type: ActivityType, count: number, date?: string): number {
   if (count <= 0) return 0;
   switch (type) {
     case "drink":
@@ -91,7 +97,8 @@ export function pointsFor(type: ActivityType, count: number): number {
     case "reading":
       return 25 * Math.min(count, 4);
     case "meds":
-      return 50 * Math.min(count, 1);
+      if (date !== undefined && date < MEDS_PER_30_MIN_FROM) return 50 * Math.min(count, 1);
+      return 25 * Math.min(count, 2);
     case "sleep":
       return 50 * Math.min(count, 1);
     case "restaurant":
@@ -106,11 +113,11 @@ export function pointsFor(type: ActivityType, count: number): number {
 }
 
 /** Points for one day. `counted` limits scoring to a league's activities; omit it to count everything. */
-export function dayPoints(counts: DayCounts, counted?: ReadonlySet<ActivityType>): number {
+export function dayPoints(counts: DayCounts, counted?: ReadonlySet<ActivityType>, date?: string): number {
   let total = 0;
   for (const a of ACTIVITIES) {
     if (counted && !counted.has(a.type)) continue;
-    total += pointsFor(a.type, counts[a.type] ?? 0);
+    total += pointsFor(a.type, counts[a.type] ?? 0, date);
   }
   return total;
 }

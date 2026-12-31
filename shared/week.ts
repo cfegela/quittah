@@ -116,7 +116,7 @@ export function summarizeWeek(
   for (let i = 0; i < 7; i++) {
     const date = addDays(start, i);
     const counts = countsByDate.get(date) ?? {};
-    let points = dayPoints(counts, counted);
+    let points = dayPoints(counts, counted, date);
     for (const a of custom ?? []) points += customPoints(a, counts[a.type] ?? 0);
     const checkedIn = data.checkins.has(date);
     let status: DayStatus;
