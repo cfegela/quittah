@@ -126,11 +126,11 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
         </ol>
       </section>
 
-      {view.league.myRole === "commissioner" && <SeasonCard view={view} today={me.today} onChanged={load} />}
-
       {view.league.canManage && <ScoringCard view={view} onChanged={load} />}
 
       <MembersCard view={view} onChanged={load} />
+
+      {view.league.myRole === "commissioner" && <SeasonCard view={view} today={me.today} onChanged={load} />}
 
       <section className="card">
         <h2>Invite Players</h2>
@@ -576,7 +576,7 @@ function MembersCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
 
   return (
     <section className="card">
-      <h2>Members</h2>
+      <h2>Players</h2>
       {isCommissioner && (
         <p className="muted small">Co-commissioners can change scoring. Tap + to add one, × to remove one.</p>
       )}
