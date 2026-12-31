@@ -299,7 +299,7 @@ function Leagues({ me }: { me: Me }) {
             <li key={l.id}>
               <div className="league-row">
                 <span className="league-name">{l.name}</span>
-                <Link href={`/leagues/${l.id}`} className="btn btn-ghost btn-small league-view">
+                <Link href={`/leagues/${l.id}`} className="btn btn-small league-view">
                   View
                 </Link>
               </div>

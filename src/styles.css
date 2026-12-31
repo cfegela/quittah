@@ -319,7 +319,9 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .role-add:hover:not(:disabled) { color: var(--gold); border-color: rgba(255, 197, 61, 0.5); }
 .role-add:disabled { cursor: default; opacity: 0.5; }
 .btn-small { padding: 6px 12px; font-size: 0.8rem; }
-.league-view { flex: none; }
+/* Same ember pill as the chosen Today / Yesterday tab. */
+.league-view { flex: none; background: linear-gradient(135deg, var(--gold), var(--ember)); color: #2a1300; box-shadow: none; }
+.league-view:active:not(:disabled) { box-shadow: none; }
 .invite { display: flex; gap: 10px; margin-top: 10px; }
 .invite input { flex: 1; font-size: 0.85rem; }
 
