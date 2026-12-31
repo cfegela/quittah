@@ -102,8 +102,8 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
             : season.ended
               ? `Season over: ${formatRange(season.start, season.end)}. Final results.`
               : season.keepsScores
-                ? `Season: ${formatRange(season.start, season.end)}.`
-                : `Season: ${formatRange(season.start, season.end)}. Only points from this season count.`}
+                ? `Current Season: ${formatRange(season.start, season.end)}.`
+                : `Current Season: ${formatRange(season.start, season.end)}. Only points from this season count.`}
         </p>
         {winners.length > 0 && (
           <div className="season-winner">
