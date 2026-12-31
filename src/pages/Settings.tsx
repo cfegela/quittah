@@ -70,7 +70,6 @@ export function SettingsPage({ me, setMe }: { me: Me; setMe: (m: Me) => void }) 
         <h2>Reminder Emails</h2>
         <label className="toggle-row">
           <span>
-            <strong>Remind me to log</strong>
             <span className="muted small">
               An email at 8:30pm if you haven’t logged today, and at 9am if yesterday still isn’t logged.
               Sent to {me.user.email}.
