@@ -46,6 +46,8 @@ describe("pointsFor", () => {
     expect(pointsFor("restaurant", 5)).toBe(-250); // no daily cap
     expect(pointsFor("salad", 2)).toBe(100); // no daily cap
     expect(pointsFor("sex", 1)).toBe(50);
+    expect(pointsFor("sex", 2)).toBe(100);
+    expect(pointsFor("sex", 3)).toBe(100); // up to 2 a day
     expect(pointsFor("hobbies", 4)).toBe(100);
     expect(pointsFor("hobbies", 5)).toBe(100);
     expect(pointsFor("social", 3)).toBe(-75); // no daily cap

@@ -52,7 +52,7 @@ const ACTIVITY_LIST: ActivityDef[] = [
   { type: "sleep", group: "positive", label: "Full Night's Sleep", unit: "night", dailyMax: 1, rule: "+50, once a day", about: "A full night of at least 8 hours." },
   { type: "salad", group: "positive", label: "Eat Salad", unit: "salad", dailyMax: null, rule: "+50 each", about: "A real salad, as a meal or a side." },
   { type: "chores", group: "positive", label: "Chores & Adulting", unit: "30 min", dailyMax: 2, rule: "+25 per 30 min, up to 1 hr", about: "Cleaning, laundry, errands, bills, and other life admin." },
-  { type: "sex", group: "positive", label: "Sexual Activity", unit: "time", dailyMax: 1, rule: "+50, once a day", about: "Intimacy with a partner or on your own." },
+  { type: "sex", group: "positive", label: "Sexual Activity", unit: "time", dailyMax: 2, rule: "+50 each, up to 2 a day", about: "Intimacy with a partner or on your own." },
 ];
 
 // Display order: groups as listed in ACTIVITY_GROUPS, activities alphabetical within each group.
@@ -105,7 +105,7 @@ export function pointsFor(type: ActivityType, count: number, date?: string): num
     case "salad":
       return 50 * count;
     case "sex":
-      return 50 * Math.min(count, 1);
+      return 50 * Math.min(count, 2);
     case "chores":
       return 25 * Math.min(count, 2);
   }

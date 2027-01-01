@@ -19,7 +19,7 @@ A gamified harm reduction app. Players get 500 points every Monday, log their da
 | Physical Exercise, per 30 min | +25 | 4 (2 hours) |
 | Hobbies, per 30 min | +25 | 4 (2 hours) |
 | Read Books, per 30 min | +25 | 4 (2 hours) |
-| Sexual Activity | +50 | 1 |
+| Sexual Activity | +50 each | 2 |
 | Full Night's Sleep (8 hours) | +50 | 1 |
 | Healthcare & Wellbeing, per 30 min | +25 | 2 (1 hour); days before Dec 31, 2026 keep +50 once a day |
 
