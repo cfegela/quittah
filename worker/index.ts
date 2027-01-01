@@ -380,8 +380,9 @@ function notifyLeaguesOf(c: Context<AppEnv>, userId: string) {
   );
 }
 
-function notifyLeague(env: Env, leagueId: string) {
-  return env.LEAGUE_ROOM.get(env.LEAGUE_ROOM.idFromName(leagueId)).notify();
+/** Tell a league's open pages what changed: its scores (the default) or its message board. */
+function notifyLeague(env: Env, leagueId: string, kind: "scores" | "messages" = "scores") {
+  return env.LEAGUE_ROOM.get(env.LEAGUE_ROOM.idFromName(leagueId)).notify(kind);
 }
 
 async function readJson<T>(c: Context<AppEnv>): Promise<Partial<T>> {
@@ -1198,6 +1199,8 @@ api.post("/me/weekly-summary", async (c) => {
 
 const MESSAGE_MAX = 500;
 const MESSAGE_PAGE = 50;
+/** The most a reload (?from=) returns: everything a reader could have scrolled back to. */
+const MESSAGE_RELOAD_MAX = 500;
 
 /** Tidy a post: drop control characters (keeping line breaks), trim, and collapse runs of blank lines. */
 function cleanMessage(body: unknown): string | null {
@@ -1210,20 +1213,41 @@ function cleanMessage(body: unknown): string | null {
   return text.length >= 1 && text.length <= MESSAGE_MAX ? text : null;
 }
 
-// The latest posts, newest first (older ones with ?before=<ms>). Reading the board marks it read.
+// The latest posts, newest first. Older ones with ?before=<createdAt>:<id> (the oldest shown). ?from=<createdAt>:<id>
+// reloads everything from the oldest shown to now (up to 500), so live updates keep older posts on screen. Reading
+// marks the board read.
 api.get("/leagues/:id/messages", async (c) => {
   const userId = c.get("userId");
   const leagueId = c.req.param("id");
   const role = await roleIn(c.env, leagueId, userId);
   if (!role) return c.json({ error: "League not found" }, 404);
-  const before = Number(c.req.query("before"));
+  const cursor = (name: string) => {
+    const [ms, id] = (c.req.query(name) ?? "").split(":");
+    const at = Number(ms);
+    return Number.isFinite(at) && at > 0 && id ? { at, id } : null;
+  };
+  const before = cursor("before");
+  const from = cursor("from");
+  const limit = from ? MESSAGE_RELOAD_MAX : MESSAGE_PAGE;
+  // Posts made in the same millisecond are ordered by id, so paging never skips or repeats one.
   const rows = await c.env.DB.prepare(
     `SELECT msg.id, msg.user_id, COALESCE(u.display_name, u.name) AS name, msg.body, msg.created_at, msg.edited_at
      FROM league_messages msg JOIN users u ON u.id = msg.user_id
-     WHERE msg.league_id = ? AND msg.created_at < ?
-     ORDER BY msg.created_at DESC LIMIT ?`,
+     WHERE msg.league_id = ?1
+       AND (?2 = 0 OR msg.created_at < ?3 OR (msg.created_at = ?3 AND msg.id < ?4))
+       AND (?5 = 0 OR msg.created_at > ?6 OR (msg.created_at = ?6 AND msg.id >= ?7))
+     ORDER BY msg.created_at DESC, msg.id DESC LIMIT ?8`,
   )
-    .bind(leagueId, Number.isFinite(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER, MESSAGE_PAGE + 1)
+    .bind(
+      leagueId,
+      before ? 1 : 0,
+      before?.at ?? 0,
+      before?.id ?? "",
+      from ? 1 : 0,
+      from?.at ?? 0,
+      from?.id ?? "",
+      limit + 1,
+    )
     .all<{ id: string; user_id: string; name: string; body: string; created_at: number; edited_at: number | null }>();
   await c.env.DB.prepare(
     `INSERT INTO message_reads (user_id, league_id, read_at) VALUES (?, ?, ?)
@@ -1231,7 +1255,7 @@ api.get("/leagues/:id/messages", async (c) => {
   )
     .bind(userId, leagueId, Date.now())
     .run();
-  const page = rows.results.slice(0, MESSAGE_PAGE);
+  const page = rows.results.slice(0, limit);
   return c.json({
     messages: page.map((m) => ({
       id: m.id,
@@ -1244,7 +1268,7 @@ api.get("/leagues/:id/messages", async (c) => {
       // Authors can delete their own posts; commissioners and co-commissioners can delete any.
       canDelete: m.user_id === userId || canManage(role),
     })),
-    more: rows.results.length > MESSAGE_PAGE,
+    more: rows.results.length > limit,
   });
 });
 
@@ -1269,7 +1293,7 @@ api.post("/leagues/:id/messages", async (c) => {
        ON CONFLICT(user_id, league_id) DO UPDATE SET read_at = excluded.read_at`,
     ).bind(userId, leagueId, now),
   ]);
-  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId, "messages"));
   return c.json({ ok: true });
 });
 
@@ -1277,6 +1301,8 @@ api.post("/leagues/:id/messages", async (c) => {
 api.put("/leagues/:id/messages/:messageId", async (c) => {
   const userId = c.get("userId");
   const leagueId = c.req.param("id");
+  // Only current members can edit, like deleting: leaving a league ends your say on its board.
+  if (!(await isMember(c.env, leagueId, userId))) return c.json({ error: "League not found" }, 404);
   const body = cleanMessage((await readJson<{ body: string }>(c)).body);
   if (!body) return c.json({ error: `Messages can be 1–${MESSAGE_MAX} characters.` }, 400);
   const res = await c.env.DB.prepare(
@@ -1285,7 +1311,7 @@ api.put("/leagues/:id/messages/:messageId", async (c) => {
     .bind(body, Date.now(), c.req.param("messageId"), leagueId, userId)
     .run();
   if (res.meta.changes === 0) return c.json({ error: "You can only edit your own messages." }, 404);
-  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId, "messages"));
   return c.json({ ok: true });
 });
 
@@ -1301,7 +1327,7 @@ api.delete("/leagues/:id/messages/:messageId", async (c) => {
     .bind(c.req.param("messageId"), leagueId, userId, canManage(role) ? 1 : 0)
     .run();
   if (res.meta.changes === 0) return c.json({ error: "You can't delete that message." }, 404);
-  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId, "messages"));
   return c.json({ ok: true });
 });
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import { navigate } from "./router";
+import { navigate, usePath } from "./router";
 
 /**
  * The menu in the top right: a round button in the brand gradient that opens Messages, Settings, and Sign Out.
@@ -9,6 +9,9 @@ import { navigate } from "./router";
 export function MainMenu({ unread }: { unread: number }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  // Close on any page change, including the browser's Back button.
+  const path = usePath();
+  useEffect(() => setOpen(false), [path]);
   const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {

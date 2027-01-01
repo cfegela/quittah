@@ -1,7 +1,15 @@
 import { useEffect, useRef } from "react";
 
-/** Opens the league's WebSocket and calls `onChange` whenever something in it changes (scores, or the message board). */
-export function useLiveUpdates(id: string, onChange: () => void, setLive: (v: boolean) => void) {
+/**
+ * Opens the league's WebSocket and calls `onChange` when `kind` changes: "scores" (the leaderboard) or
+ * "messages" (the message board). After a reconnect it calls `onChange` too, to catch up on anything missed.
+ */
+export function useLiveUpdates(
+  id: string,
+  onChange: () => void,
+  setLive: (v: boolean) => void,
+  kind: "scores" | "messages",
+) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -22,7 +30,12 @@ export function useLiveUpdates(id: string, onChange: () => void, setLive: (v: bo
         ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send("ping"), 30_000);
       };
       ws.onmessage = (e) => {
-        if (e.data !== "pong") onChangeRef.current();
+        if (e.data === "pong") return;
+        try {
+          if ((JSON.parse(String(e.data)) as { type?: string }).type === kind) onChangeRef.current();
+        } catch {
+          // Not a message we understand; ignore it.
+        }
       };
       ws.onclose = () => {
         setLive(false);
@@ -40,5 +53,5 @@ export function useLiveUpdates(id: string, onChange: () => void, setLive: (v: bo
       clearInterval(ping);
       ws?.close();
     };
-  }, [id, setLive]);
+  }, [id, setLive, kind]);
 }

@@ -53,7 +53,7 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
     return () => clearInterval(t);
   }, [load]);
 
-  useLiveUpdates(id, load, setLive);
+  useLiveUpdates(id, load, setLive, "scores");
 
   if (error) {
     return (

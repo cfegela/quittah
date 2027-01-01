@@ -2,8 +2,8 @@ import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env";
 
 /**
- * One instance per league. Holds the open leaderboard WebSockets (hibernatable)
- * and tells clients to refetch when any member's score changes.
+ * One instance per league. Holds the open WebSockets (hibernatable) for its leaderboard and message board,
+ * and tells clients what changed: "scores" (refetch the leaderboard) or "messages" (refetch the board).
  */
 export class LeagueRoom extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
@@ -15,8 +15,8 @@ export class LeagueRoom extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
-  async notify(): Promise<void> {
-    const msg = JSON.stringify({ type: "refresh" });
+  async notify(kind: "scores" | "messages" = "scores"): Promise<void> {
+    const msg = JSON.stringify({ type: kind });
     for (const ws of this.ctx.getWebSockets()) {
       try {
         ws.send(msg);

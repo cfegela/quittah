@@ -4,6 +4,8 @@ import { useLiveUpdates } from "../live";
 import { Link } from "../router";
 
 const MAX = 500;
+/** Posts per page (the server's page size). */
+const PAGE = 50;
 
 /** "just now", "5m ago", "3h ago", or a date and time for older posts. */
 function when(ms: number, now = Date.now()): string {
@@ -72,13 +74,21 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
   /** Whether the reader is at (or near) the newest post, so live posts should keep them there. */
   const nearBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
 
+  // The oldest post on screen, so a reload brings back everything from it on (older ones included), not just the
+  // latest page. Once you've loaded older posts, it's past the first page.
+  const oldestShown = useRef<string | undefined>(undefined);
+  const oldest = messages && messages.length > PAGE ? messages[messages.length - 1] : undefined;
+  oldestShown.current = oldest ? `${oldest.createdAt}:${oldest.id}` : undefined;
+
   const load = useCallback(async (toBottom = false) => {
     try {
       const follow = toBottom || nearBottom();
-      const res = await api.messages(league.id);
+      const from = oldestShown.current;
+      const res = await api.messages(league.id, { from });
       if (follow) afterRender.current = { kind: "bottom" };
       setMessages(res.messages);
-      setMore(res.more);
+      // A reload from the oldest post shown says nothing about older ones, so keep what we knew.
+      if (!from) setMore(res.more);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load messages");
     }
@@ -100,7 +110,7 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
   }, [load]);
 
   // New posts, edits, and deletions arrive live, over the league's connection.
-  useLiveUpdates(league.id, load, setLive);
+  useLiveUpdates(league.id, load, setLive, "messages");
 
   async function post(e: FormEvent) {
     e.preventDefault();
@@ -121,7 +131,8 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
 
   async function loadOlder() {
     if (!messages?.length) return;
-    const res = await api.messages(league.id, messages[messages.length - 1].createdAt);
+    const oldest = messages[messages.length - 1];
+    const res = await api.messages(league.id, { before: `${oldest.createdAt}:${oldest.id}` });
     // Older posts go above; keep what you were reading in place.
     afterRender.current = { kind: "keep", height: document.documentElement.scrollHeight };
     setMessages([...messages, ...res.messages]);
@@ -162,7 +173,8 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             // Enter posts on a keyboard; Shift+Enter adds a line. On phones, the Post button posts.
-            if (e.key === "Enter" && !e.shiftKey && matchMedia("(hover: hover)").matches) {
+            // Not while an input method is composing (Japanese, Chinese, Korean): there Enter confirms a character.
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(hover: hover)").matches) {
               e.preventDefault();
               e.currentTarget.form?.requestSubmit();
             }

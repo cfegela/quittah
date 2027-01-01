@@ -124,11 +124,20 @@ export const api = {
   addEntry: (date: string, type: string) => request<Me>("POST", "/entries", { date, type }),
   removeEntry: (date: string, type: string) => request<Me>("POST", "/entries/remove", { date, type }),
   /** A league's message board, newest first. Reading it marks it read. */
-  messages: (leagueId: string, before?: number) =>
-    request<{ messages: Message[]; more: boolean }>(
+  /**
+   * `before` ("<createdAt>:<id>" of the oldest post shown) loads the page before it; `from` (the same) reloads
+   * everything from it to now.
+   */
+  messages: (leagueId: string, opts: { before?: string; from?: string } = {}) => {
+    const q = new URLSearchParams();
+    if (opts.before) q.set("before", opts.before);
+    if (opts.from) q.set("from", opts.from);
+    const query = q.toString();
+    return request<{ messages: Message[]; more: boolean }>(
       "GET",
-      `/leagues/${encodeURIComponent(leagueId)}/messages${before ? `?before=${before}` : ""}`,
-    ),
+      `/leagues/${encodeURIComponent(leagueId)}/messages${query ? `?${query}` : ""}`,
+    );
+  },
   postMessage: (leagueId: string, body: string) =>
     request<{ ok: true }>("POST", `/leagues/${encodeURIComponent(leagueId)}/messages`, { body }),
   editMessage: (leagueId: string, messageId: string, body: string) =>
