@@ -42,6 +42,15 @@ export function App() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load, state.status]);
 
+  // Check for new messages (and anything else that changed) every minute while the app is open and visible.
+  useEffect(() => {
+    if (state.status !== "ready") return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [load, state.status]);
+
   // Players are signed out at 2am their time. If the app is open then, check in just after so it shows sign-in.
   useEffect(() => {
     if (state.status !== "ready") return;
@@ -77,7 +86,7 @@ export function App() {
   if (leagueMatch) page = <LeaguePage id={decodeURIComponent(leagueMatch[1])} me={me} onLeft={load} />;
   else if (joinMatch) page = <JoinPage code={decodeURIComponent(joinMatch[1])} onJoined={load} />;
   else if (path === "/settings") page = <SettingsPage me={me} setMe={setMe} />;
-  else if (path === "/messages") page = <MessagesPage />;
+  else if (path === "/messages") page = <MessagesPage me={me} onRead={load} />;
   else page = <Home me={me} setMe={setMe} />;
 
   return (
@@ -87,7 +96,7 @@ export function App() {
           Quittah
         </Link>
         <nav className="topnav">
-          <MainMenu />
+          <MainMenu unread={me.leagues.reduce((n, l) => n + l.unreadMessages, 0)} />
         </nav>
       </header>
       <main>{page}</main>

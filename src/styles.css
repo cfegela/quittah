@@ -67,6 +67,16 @@ h2 { font-size: 1.1rem; letter-spacing: 0.01em; }
 }
 .menu-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 .menu-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.menu-button { position: relative; }
+/* Unread messages: a dot on the menu button, and a count beside Messages. */
+.menu-dot {
+  position: absolute; top: -1px; right: -1px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--bad); border: 2px solid var(--bg);
+}
+.menu-count {
+  float: right; min-width: 22px; padding: 2px 7px; margin-left: 12px; border-radius: 999px; text-align: center;
+  font-size: 0.75rem; font-weight: 900; color: #2a1300; background: var(--gold);
+}
 .menu-panel {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; min-width: 180px; padding: 6px;
   display: flex; flex-direction: column; border-radius: 14px; background: var(--card);
@@ -513,3 +523,33 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 /* Leave League and, for the commissioner, Delete League, side by side at the bottom of the league page. */
 .league-exit { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .delete-league { border-color: rgba(255, 122, 122, 0.55); }
+
+/* Message boards. League chips switch boards (shown when you're in more than one). */
+.board-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.board-tab {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; cursor: pointer;
+  font: inherit; font-size: 0.85rem; font-weight: 800; color: var(--muted); background: var(--card);
+  border: 1px solid var(--line); border-radius: 999px;
+}
+.board-tab.on { color: #2a1300; background: linear-gradient(135deg, var(--gold), var(--ember)); border-color: transparent; }
+.board-unread { min-width: 18px; padding: 1px 6px; border-radius: 999px; font-size: 0.7rem; font-weight: 900; background: var(--bad); color: #2a1300; }
+.board .league-head h2 { margin: 0; }
+.composer { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.composer textarea {
+  width: 100%; box-sizing: border-box; resize: vertical; min-height: 72px; padding: 10px 12px; border-radius: 12px;
+  font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+}
+.composer textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.composer-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.composer-row > .muted { margin-right: auto; }
+.composer-row .warn { color: var(--gold); }
+.board-spinner { margin: 20px auto; }
+.message-list { list-style: none; margin: 16px 0 0; padding: 0; }
+.message { padding: 12px 0; border-top: 1px solid var(--line); }
+.message:first-child { border-top: 0; }
+.message-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.message-name { font-weight: 900; overflow-wrap: anywhere; }
+.message.mine .message-name { color: var(--gold); }
+.message-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.message-actions { display: flex; gap: 14px; margin-top: 6px; }
+.danger-link { color: var(--bad); }

@@ -84,6 +84,10 @@ export function PrivacyPage() {
           <strong>Leagues</strong>: the names of leagues you create and which leagues you belong to.
         </li>
         <li>
+          <strong>Messages</strong>: what you post on a league’s message board, when you posted or edited it, and
+          when you last read each board (to show unread counts).
+        </li>
+        <li>
           <strong>Reminder and summary emails</strong>: whether reminders and weekly summaries are on for you, and a
           record of which ones we sent and when, so you never get the same one twice.
         </li>
@@ -121,8 +125,9 @@ export function PrivacyPage() {
       <h2>Who can see your information</h2>
       <ul>
         <li>
-          <strong>Other members of your leagues</strong> see your name and your score in that league. They do
-          <strong>not</strong> see which activities you logged, your email address, or your timezone.
+          <strong>Other members of your leagues</strong> see your name and your score in that league, and what you
+          post on its message board. They do <strong>not</strong> see which activities you logged, your email
+          address, or your timezone. A league’s messages are visible only to its members.
         </li>
         <li>
           <strong>Anyone with a league’s invite link</strong> who signs in can see that league’s name and member count
@@ -179,7 +184,12 @@ export function PrivacyPage() {
       <h2>Your choices</h2>
       <ul>
         <li>
-          <strong>Delete your account</strong> at any time from Settings → Delete my account.
+          <strong>Delete your account</strong> at any time from Settings → Delete my account. Your messages are deleted
+          with it.
+        </li>
+        <li>
+          <strong>Edit or delete your messages</strong> at any time. A league’s commissioner and co-commissioners can
+          also delete messages posted in it.
         </li>
         <li>
           <strong>Remove entries</strong> from today or yesterday with the − button on the tracker.

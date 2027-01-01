@@ -1,14 +1,231 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { api, type Me, type Message } from "../api";
+import { useLiveUpdates } from "../live";
 import { Link } from "../router";
 
-/** The league message board. Placeholder until it's built. */
-export function MessagesPage() {
+const MAX = 500;
+
+/** "just now", "5m ago", "3h ago", or a date and time for older posts. */
+function when(ms: number, now = Date.now()): string {
+  const mins = Math.floor((now - ms) / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  if (mins < 24 * 60) return `${Math.floor(mins / 60)}h ago`;
+  return new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/** Each league's message board: a flat, text-only feed, newest first, visible only to its members. */
+export function MessagesPage({ me, onRead }: { me: Me; onRead: () => Promise<void> }) {
+  const [leagueId, setLeagueId] = useState<string | null>(
+    () => (me.leagues.find((l) => l.current) ?? me.leagues[0])?.id ?? null,
+  );
+  const league = me.leagues.find((l) => l.id === leagueId) ?? null;
+
+  if (!league) {
+    return (
+      <div className="stack">
+        <Link href="/" className="back">« Home</Link>
+        <section className="card">
+          <h2>Messages</h2>
+          <p className="muted">Join or create a league to use its message board.</p>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="stack">
       <Link href="/" className="back">« Home</Link>
-      <section className="card">
-        <h2>Messages</h2>
-        <p className="muted">The message board is coming soon.</p>
-      </section>
+      {me.leagues.length > 1 && (
+        <div className="board-tabs" role="tablist" aria-label="League boards">
+          {me.leagues.map((l) => (
+            <button
+              key={l.id}
+              role="tab"
+              aria-selected={l.id === league.id}
+              className={`board-tab ${l.id === league.id ? "on" : ""}`}
+              onClick={() => setLeagueId(l.id)}
+            >
+              {l.name}
+              {l.unreadMessages > 0 && l.id !== league.id && <span className="board-unread">{l.unreadMessages}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {/* Keyed by league, so switching boards starts fresh. */}
+      <Board key={league.id} league={league} onRead={onRead} />
     </div>
+  );
+}
+
+function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () => Promise<void> }) {
+  const [messages, setMessages] = useState<Message[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await api.messages(league.id);
+      setMessages(res.messages);
+      setMore(res.more);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load messages");
+    }
+  }, [league.id]);
+
+  useEffect(() => {
+    void load().then(() => {
+      // Reading the board marks it read; refresh the unread badges.
+      if (league.unreadMessages > 0) void onRead();
+    });
+  }, [load]);
+
+  // New posts, edits, and deletions arrive live, over the league's connection.
+  useLiveUpdates(league.id, load, setLive);
+
+  async function post(e: FormEvent) {
+    e.preventDefault();
+    const body = draft.trim();
+    if (!body) return;
+    setPosting(true);
+    setError(null);
+    try {
+      await api.postMessage(league.id, body);
+      setDraft("");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not post");
+    } finally {
+      setPosting(false);
+    }
+  }
+
+  async function loadOlder() {
+    if (!messages?.length) return;
+    const res = await api.messages(league.id, messages[messages.length - 1].createdAt);
+    setMessages([...messages, ...res.messages]);
+    setMore(res.more);
+  }
+
+  return (
+    <section className="card board">
+      <div className="league-head">
+        <h2>{league.name}</h2>
+        <span className={`live ${live ? "on" : ""}`} title={live ? "Updating live" : "Reconnecting…"}>
+          <span className="dot" /> {live ? "Live" : "Offline"}
+        </span>
+      </div>
+
+      <form className="composer" onSubmit={post}>
+        <textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          maxLength={MAX}
+          rows={3}
+          placeholder={`Message ${league.name}…`}
+          aria-label={`Message ${league.name}`}
+        />
+        <div className="composer-row">
+          <span className={`muted small ${draft.length > MAX - 50 ? "warn" : ""}`}>{draft.length}/{MAX}</span>
+          <button className="btn btn-small" disabled={posting || !draft.trim()}>{posting ? "Posting…" : "Post"}</button>
+        </div>
+      </form>
+      {error && <p className="error">{error}</p>}
+
+      {messages === null ? (
+        <div className="spinner board-spinner" />
+      ) : messages.length === 0 ? (
+        <p className="muted">No messages yet. Say hi to your league.</p>
+      ) : (
+        <ul className="message-list">
+          {messages.map((m) => (
+            <MessageItem key={m.id} leagueId={league.id} message={m} onChanged={load} />
+          ))}
+        </ul>
+      )}
+      {more && (
+        <button className="link-button add-custom" onClick={loadOlder}>
+          Show older messages
+        </button>
+      )}
+    </section>
+  );
+}
+
+function MessageItem({ leagueId, message: m, onChanged }: { leagueId: string; message: Message; onChanged: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(m.body);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!text.trim() || text.trim() === m.body) return setEditing(false);
+    setBusy(true);
+    setError(null);
+    try {
+      await api.editMessage(leagueId, m.id, text.trim());
+      setEditing(false);
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!confirm(m.mine ? "Delete your message?" : `Delete ${m.name}'s message?`)) return;
+    setBusy(true);
+    try {
+      await api.deleteMessage(leagueId, m.id);
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className={`message ${m.mine ? "mine" : ""}`}>
+      <div className="message-meta">
+        <span className="message-name">{m.name}</span>
+        <span className="muted small">
+          {when(m.createdAt)}
+          {m.editedAt && " · edited"}
+        </span>
+      </div>
+      {editing ? (
+        <form className="composer" onSubmit={save}>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX} rows={3} autoFocus aria-label="Edit message" />
+          <div className="composer-row">
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => { setEditing(false); setText(m.body); }}>
+              Cancel
+            </button>
+            <button className="btn btn-small" disabled={busy || !text.trim()}>Save</button>
+          </div>
+        </form>
+      ) : (
+        <p className="message-body">{m.body}</p>
+      )}
+      {!editing && (m.mine || m.canDelete) && (
+        <div className="message-actions">
+          {m.mine && (
+            <button className="link-button" disabled={busy} onClick={() => setEditing(true)}>
+              Edit
+            </button>
+          )}
+          {m.canDelete && (
+            <button className="link-button danger-link" disabled={busy} onClick={remove}>
+              Delete
+            </button>
+          )}
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
+    </li>
   );
 }

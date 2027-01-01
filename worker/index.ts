@@ -225,7 +225,11 @@ api.use("*", async (c, next) => {
     // Creating things gets a tighter limit than logging.
     const p = new URL(c.req.url).pathname;
     const creates =
-      (c.req.method === "POST" && (p === "/api/leagues" || /\/custom-activities$/.test(p) || /^\/api\/invites\/[^/]+\/join$/.test(p)));
+      c.req.method === "POST" &&
+      (p === "/api/leagues" ||
+        /\/custom-activities$/.test(p) ||
+        /\/messages$/.test(p) ||
+        /^\/api\/invites\/[^/]+\/join$/.test(p));
     if (creates && !(await c.env.CREATE_LIMITER.limit({ key: userId })).success) {
       return c.json({ error: "You're creating things too quickly. Wait a minute and try again." }, 429);
     }
@@ -250,7 +254,7 @@ function currentLeagueOf<T extends { id: string }>(leagues: T[], chosen: string 
 
 async function meState(env: Env, userId: string) {
   const at = new Date();
-  const [userRes, entriesRes, leaguesRes, rulesRes, customRes, previousRes] = await env.DB.batch([
+  const [userRes, entriesRes, leaguesRes, rulesRes, customRes, previousRes, unreadRes] = await env.DB.batch([
     env.DB.prepare(
       `SELECT id, COALESCE(display_name, name) AS name, name AS google_name, display_name, email,
               timezone, start_date, reminders_enabled, weekly_summary_enabled, current_league_id
@@ -277,7 +281,16 @@ async function meState(env: Env, userId: string) {
        JOIN league_members m ON m.league_id = s.league_id AND m.user_id = ?
        WHERE s.number = (SELECT MAX(x.number) FROM league_seasons x WHERE x.league_id = s.league_id)`,
     ).bind(userId),
+    // Unread posts on each league's board: others' posts since you last read it (or since you joined).
+    env.DB.prepare(
+      `SELECT m.league_id, COUNT(msg.id) AS n FROM league_members m
+       JOIN league_messages msg ON msg.league_id = m.league_id AND msg.user_id != m.user_id
+         AND msg.created_at > COALESCE(
+           (SELECT r.read_at FROM message_reads r WHERE r.user_id = m.user_id AND r.league_id = m.league_id), m.joined_at)
+       WHERE m.user_id = ? GROUP BY m.league_id`,
+    ).bind(userId),
   ]);
+  const unread = new Map((unreadRes.results as { league_id: string; n: number }[]).map((r) => [r.league_id, r.n] as const));
   const previous = new Map(
     (previousRes.results as unknown as ArchivedRow[]).map((r) => [r.league_id, archivedSeason(r)] as const),
   );
@@ -306,6 +319,8 @@ async function meState(env: Env, userId: string) {
       season,
       score: score.total,
       current: l.id === current?.id,
+      // Posts on its message board you haven't read.
+      unreadMessages: unread.get(l.id) ?? 0,
       // Its live custom activities (logged on Home under the league's name), and which it has turned off.
       customActivities: c?.active ?? [],
       customOff: [...customOffAt(rules.get(l.id) ?? [], at.getTime())],
@@ -1177,6 +1192,117 @@ api.post("/me/weekly-summary", async (c) => {
   const { sent, usedAi } = await sendWeeklySummary(c.env, user, lastWeek, at);
   if (!sent) return c.json({ error: "There's nothing to summarize yet: you weren't in a league last week." }, 409);
   return c.json({ ok: true, sentTo: user.email, usedAi });
+});
+
+// ---- Message boards: a flat, text-only feed per league, visible only to its members ----
+
+const MESSAGE_MAX = 500;
+const MESSAGE_PAGE = 50;
+
+/** Tidy a post: drop control characters (keeping line breaks), trim, and collapse runs of blank lines. */
+function cleanMessage(body: unknown): string | null {
+  if (typeof body !== "string") return null;
+  const text = body
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text.length >= 1 && text.length <= MESSAGE_MAX ? text : null;
+}
+
+// The latest posts, newest first (older ones with ?before=<ms>). Reading the board marks it read.
+api.get("/leagues/:id/messages", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  const role = await roleIn(c.env, leagueId, userId);
+  if (!role) return c.json({ error: "League not found" }, 404);
+  const before = Number(c.req.query("before"));
+  const rows = await c.env.DB.prepare(
+    `SELECT msg.id, msg.user_id, COALESCE(u.display_name, u.name) AS name, msg.body, msg.created_at, msg.edited_at
+     FROM league_messages msg JOIN users u ON u.id = msg.user_id
+     WHERE msg.league_id = ? AND msg.created_at < ?
+     ORDER BY msg.created_at DESC LIMIT ?`,
+  )
+    .bind(leagueId, Number.isFinite(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER, MESSAGE_PAGE + 1)
+    .all<{ id: string; user_id: string; name: string; body: string; created_at: number; edited_at: number | null }>();
+  await c.env.DB.prepare(
+    `INSERT INTO message_reads (user_id, league_id, read_at) VALUES (?, ?, ?)
+     ON CONFLICT(user_id, league_id) DO UPDATE SET read_at = excluded.read_at`,
+  )
+    .bind(userId, leagueId, Date.now())
+    .run();
+  const page = rows.results.slice(0, MESSAGE_PAGE);
+  return c.json({
+    messages: page.map((m) => ({
+      id: m.id,
+      userId: m.user_id,
+      name: m.name,
+      body: m.body,
+      createdAt: m.created_at,
+      editedAt: m.edited_at,
+      mine: m.user_id === userId,
+      // Authors can delete their own posts; commissioners and co-commissioners can delete any.
+      canDelete: m.user_id === userId || canManage(role),
+    })),
+    more: rows.results.length > MESSAGE_PAGE,
+  });
+});
+
+api.post("/leagues/:id/messages", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  if (!(await isMember(c.env, leagueId, userId))) return c.json({ error: "League not found" }, 404);
+  const body = cleanMessage((await readJson<{ body: string }>(c)).body);
+  if (!body) return c.json({ error: `Messages can be 1–${MESSAGE_MAX} characters.` }, 400);
+  const now = Date.now();
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT INTO league_messages (id, league_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)").bind(
+      crypto.randomUUID(),
+      leagueId,
+      userId,
+      body,
+      now,
+    ),
+    // Your own post doesn't count as unread for you.
+    c.env.DB.prepare(
+      `INSERT INTO message_reads (user_id, league_id, read_at) VALUES (?, ?, ?)
+       ON CONFLICT(user_id, league_id) DO UPDATE SET read_at = excluded.read_at`,
+    ).bind(userId, leagueId, now),
+  ]);
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  return c.json({ ok: true });
+});
+
+// Authors can edit their own posts.
+api.put("/leagues/:id/messages/:messageId", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  const body = cleanMessage((await readJson<{ body: string }>(c)).body);
+  if (!body) return c.json({ error: `Messages can be 1–${MESSAGE_MAX} characters.` }, 400);
+  const res = await c.env.DB.prepare(
+    "UPDATE league_messages SET body = ?, edited_at = ? WHERE id = ? AND league_id = ? AND user_id = ?",
+  )
+    .bind(body, Date.now(), c.req.param("messageId"), leagueId, userId)
+    .run();
+  if (res.meta.changes === 0) return c.json({ error: "You can only edit your own messages." }, 404);
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  return c.json({ ok: true });
+});
+
+// Authors can delete their own posts; commissioners and co-commissioners can delete any post in their league.
+api.delete("/leagues/:id/messages/:messageId", async (c) => {
+  const userId = c.get("userId");
+  const leagueId = c.req.param("id");
+  const role = await roleIn(c.env, leagueId, userId);
+  if (!role) return c.json({ error: "League not found" }, 404);
+  const res = await c.env.DB.prepare(
+    "DELETE FROM league_messages WHERE id = ? AND league_id = ? AND (user_id = ? OR ?)",
+  )
+    .bind(c.req.param("messageId"), leagueId, userId, canManage(role) ? 1 : 0)
+    .run();
+  if (res.meta.changes === 0) return c.json({ error: "You can't delete that message." }, 404);
+  c.executionCtx.waitUntil(notifyLeague(c.env, leagueId));
+  return c.json({ ok: true });
 });
 
 app.route("/api", api);

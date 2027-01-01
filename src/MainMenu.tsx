@@ -4,9 +4,9 @@ import { navigate } from "./router";
 
 /**
  * The menu in the top right: a round button in the brand gradient that opens Messages, Settings, and Sign Out.
- * Closes on a choice, a tap outside, or Escape.
+ * A dot on the button and a count beside Messages show unread posts. Closes on a choice, a tap outside, or Escape.
  */
-export function MainMenu() {
+export function MainMenu({ unread }: { unread: number }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -46,7 +46,7 @@ export function MainMenu() {
       <button
         ref={button}
         className="menu-button"
-        aria-label="Menu"
+        aria-label={unread > 0 ? `Menu, ${unread} unread ${unread === 1 ? "message" : "messages"}` : "Menu"}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -54,10 +54,14 @@ export function MainMenu() {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 7h14M5 12h14M5 17h14" />
         </svg>
+        {unread > 0 && <span className="menu-dot" aria-hidden="true" />}
       </button>
       {open && (
         <div className="menu-panel" role="menu">
-          <button role="menuitem" onClick={() => go("/messages")}>Messages</button>
+          <button role="menuitem" onClick={() => go("/messages")}>
+            Messages
+            {unread > 0 && <span className="menu-count">{unread > 99 ? "99+" : unread}</span>}
+          </button>
           <button role="menuitem" onClick={() => go("/settings")}>Settings</button>
           <button role="menuitem" className="menu-signout" onClick={signOut}>Sign Out</button>
         </div>

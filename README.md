@@ -91,6 +91,13 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 - Each custom activity has a checkbox on the Scoring card, like the built-in ones. Turning one off works the same way: it stops counting from this week on, past weeks keep the rules they had, and it's stored with the other rule changes as `custom:<id>` in `league_rule_changes.disabled`. Home hides a custom activity that's turned off.
 - Deleting a custom activity removes it from Home and stops new logs. Entries already logged keep counting, so past standings don't change. Custom activities live in `league_activities`; their entries use the type `custom:<id>` (`shared/custom.ts`).
 
+## Message boards
+
+- Each league has a message board (menu → **Messages**): a flat, text-only feed, newest first, up to 500 characters a post, visible only to the league's members. With more than one league, chips at the top switch boards.
+- Authors can edit or delete their own posts; commissioners and co-commissioners can delete any post in their league. Posts are deleted with the author's account or the league.
+- New posts, edits, and deletions arrive live over the league's WebSocket. Unread posts (others' posts since you last opened that board, or since you joined) show as a dot on the menu button and a count beside Messages; the app checks every minute while open. Posting counts toward the create limit (10 a minute).
+- Storage: `league_messages`, and `message_reads` (when each player last read each board).
+
 ## Seasons
 
 - A league is always in a numbered season. Season 1 counts everything since the league began.

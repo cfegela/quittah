@@ -32,6 +32,8 @@ export interface Me {
     score: number;
     /** The league shown in Home's score panel. */
     current: boolean;
+    /** Posts on its message board you haven't read. */
+    unreadMessages: number;
     /** Its live custom activities; they count only in this league. */
     customActivities: CustomActivity[];
     /** Custom activity types it has turned off. */
@@ -69,6 +71,18 @@ export interface LeagueView {
     role: LeagueRole;
     score: number;
   }[];
+}
+
+export interface Message {
+  id: string;
+  userId: string;
+  name: string;
+  body: string;
+  createdAt: number;
+  editedAt: number | null;
+  mine: boolean;
+  /** Yours, or you're a commissioner or co-commissioner. */
+  canDelete: boolean;
 }
 
 export interface InviteView {
@@ -109,6 +123,22 @@ export const api = {
   /** Log one. It counts in every league you're in that counts it. */
   addEntry: (date: string, type: string) => request<Me>("POST", "/entries", { date, type }),
   removeEntry: (date: string, type: string) => request<Me>("POST", "/entries/remove", { date, type }),
+  /** A league's message board, newest first. Reading it marks it read. */
+  messages: (leagueId: string, before?: number) =>
+    request<{ messages: Message[]; more: boolean }>(
+      "GET",
+      `/leagues/${encodeURIComponent(leagueId)}/messages${before ? `?before=${before}` : ""}`,
+    ),
+  postMessage: (leagueId: string, body: string) =>
+    request<{ ok: true }>("POST", `/leagues/${encodeURIComponent(leagueId)}/messages`, { body }),
+  editMessage: (leagueId: string, messageId: string, body: string) =>
+    request<{ ok: true }>(
+      "PUT",
+      `/leagues/${encodeURIComponent(leagueId)}/messages/${encodeURIComponent(messageId)}`,
+      { body },
+    ),
+  deleteMessage: (leagueId: string, messageId: string) =>
+    request<{ ok: true }>("DELETE", `/leagues/${encodeURIComponent(leagueId)}/messages/${encodeURIComponent(messageId)}`),
   /** Choose the league shown in Home's score panel. */
   setCurrentLeague: (leagueId: string) => request<Me>("PUT", "/me", { currentLeagueId: leagueId }),
   createLeague: (name: string) => request<{ id: string }>("POST", "/leagues", { name }),
