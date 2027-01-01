@@ -145,9 +145,7 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
 
       {messages === null ? (
         <div className="spinner board-spinner" />
-      ) : messages.length === 0 ? (
-        <p className="muted">No messages yet. Say hi to your league.</p>
-      ) : (
+      ) : messages.length === 0 ? null : (
         // Oldest first, newest at the bottom, like a messaging app (the server sends newest first).
         <ul className="message-list">
           {[...messages].reverse().map((m) => (
