@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { api, type Me, type Message } from "../api";
 import { useLiveUpdates } from "../live";
 import { Link } from "../router";
@@ -65,10 +65,18 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
+  const bottom = useRef<HTMLDivElement>(null);
+  // After the next render: jump to the newest post, or keep the view steady when older posts are added above.
+  const afterRender = useRef<{ kind: "bottom" } | { kind: "keep"; height: number } | null>({ kind: "bottom" });
 
-  const load = useCallback(async () => {
+  /** Whether the reader is at (or near) the newest post, so live posts should keep them there. */
+  const nearBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
+
+  const load = useCallback(async (toBottom = false) => {
     try {
+      const follow = toBottom || nearBottom();
       const res = await api.messages(league.id);
+      if (follow) afterRender.current = { kind: "bottom" };
       setMessages(res.messages);
       setMore(res.more);
     } catch (e) {
@@ -76,8 +84,16 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
     }
   }, [league.id]);
 
+  useLayoutEffect(() => {
+    const next = afterRender.current;
+    if (!next || messages === null) return;
+    afterRender.current = null;
+    if (next.kind === "bottom") bottom.current?.scrollIntoView({ block: "end" });
+    else window.scrollBy(0, document.documentElement.scrollHeight - next.height);
+  }, [messages]);
+
   useEffect(() => {
-    void load().then(() => {
+    void load(true).then(() => {
       // Reading the board marks it read; refresh the unread badges.
       if (league.unreadMessages > 0) void onRead();
     });
@@ -95,7 +111,7 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
     try {
       await api.postMessage(league.id, body);
       setDraft("");
-      await load();
+      await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not post");
     } finally {
@@ -106,6 +122,8 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
   async function loadOlder() {
     if (!messages?.length) return;
     const res = await api.messages(league.id, messages[messages.length - 1].createdAt);
+    // Older posts go above; keep what you were reading in place.
+    afterRender.current = { kind: "keep", height: document.documentElement.scrollHeight };
     setMessages([...messages, ...res.messages]);
     setMore(res.more);
   }
@@ -119,38 +137,51 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
         </span>
       </div>
 
-      <form className="composer" onSubmit={post}>
-        <textarea
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          maxLength={MAX}
-          rows={3}
-          placeholder={`Message ${league.name}…`}
-          aria-label={`Message ${league.name}`}
-        />
-        <div className="composer-row">
-          <span className={`muted small ${draft.length > MAX - 50 ? "warn" : ""}`}>{draft.length}/{MAX}</span>
-          <button className="btn btn-small" disabled={posting || !draft.trim()}>{posting ? "Posting…" : "Post"}</button>
-        </div>
-      </form>
-      {error && <p className="error">{error}</p>}
+      {more && (
+        <button className="link-button board-older" onClick={loadOlder}>
+          Show older messages
+        </button>
+      )}
 
       {messages === null ? (
         <div className="spinner board-spinner" />
       ) : messages.length === 0 ? (
         <p className="muted">No messages yet. Say hi to your league.</p>
       ) : (
+        // Oldest first, newest at the bottom, like a messaging app (the server sends newest first).
         <ul className="message-list">
-          {messages.map((m) => (
-            <MessageItem key={m.id} leagueId={league.id} message={m} onChanged={load} />
+          {[...messages].reverse().map((m) => (
+            <MessageItem key={m.id} leagueId={league.id} message={m} onChanged={() => load()} />
           ))}
         </ul>
       )}
-      {more && (
-        <button className="link-button add-custom" onClick={loadOlder}>
-          Show older messages
-        </button>
-      )}
+      {error && <p className="error">{error}</p>}
+
+      {/* The compose box stays at the bottom of the screen while you scroll. */}
+      <form className="composer composer-dock" onSubmit={post}>
+        <textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter posts on a keyboard; Shift+Enter adds a line. On phones, the Post button posts.
+            if (e.key === "Enter" && !e.shiftKey && matchMedia("(hover: hover)").matches) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+          maxLength={MAX}
+          rows={2}
+          placeholder={`Message ${league.name}…`}
+          aria-label={`Message ${league.name}`}
+        />
+        <div className="composer-side">
+          <button className="btn btn-small" disabled={posting || !draft.trim()}>{posting ? "…" : "Post"}</button>
+          {draft.length > MAX - 100 && (
+            <span className={`small ${draft.length > MAX - 20 ? "warn" : "muted"}`}>{MAX - draft.length}</span>
+          )}
+        </div>
+      </form>
+      <div ref={bottom} />
     </section>
   );
 }
