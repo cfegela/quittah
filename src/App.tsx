@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { MainMenu } from "./MainMenu";
+import { MessagesPage } from "./pages/Messages";
 import { api, ApiError, signInUrl, type Me } from "./api";
 import { Link, navigate, usePath } from "./router";
 import { Home } from "./pages/Home";
@@ -75,6 +77,7 @@ export function App() {
   if (leagueMatch) page = <LeaguePage id={decodeURIComponent(leagueMatch[1])} me={me} onLeft={load} />;
   else if (joinMatch) page = <JoinPage code={decodeURIComponent(joinMatch[1])} onJoined={load} />;
   else if (path === "/settings") page = <SettingsPage me={me} setMe={setMe} />;
+  else if (path === "/messages") page = <MessagesPage />;
   else page = <Home me={me} setMe={setMe} />;
 
   return (
@@ -84,9 +87,7 @@ export function App() {
           Quittah
         </Link>
         <nav className="topnav">
-          <Link href="/settings" className="avatar-link" aria-label="Settings">
-            <Avatar name={me.user.name} size={34} />
-          </Link>
+          <MainMenu />
         </nav>
       </header>
       <main>{page}</main>
