@@ -306,7 +306,7 @@ function dayTitle(d: DaySummary): string {
   }
 }
 
-/** Your leagues: the current one (what Home shows and logs into) is marked; Select switches to another. */
+/** Your leagues: the one on Home's score panel is marked Current; Select switches the panel to another. */
 function Leagues({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   const [creating, setCreating] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);

@@ -424,7 +424,7 @@ api.put("/me", async (c) => {
     currentLeagueId: string;
   }>(c);
   if (body.currentLeagueId !== undefined) {
-    // The league Home shows and logs into.
+    // The league shown in Home's score panel.
     if (typeof body.currentLeagueId !== "string" || !(await isMember(c.env, body.currentLeagueId, userId))) {
       return c.json({ error: "You're not in that league." }, 400);
     }
