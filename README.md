@@ -27,7 +27,7 @@ A gamified harm reduction app. Players get 500 points every Monday, log their da
 - Players can log today or yesterday: each day stays editable until midnight at the end of the next day, then locks. There is no penalty for a day left blank; reminder emails nudge players instead.
 - Scores can go negative. Everything is on the honor system.
 - Within a season, a league score is a running total: a player who ends Sunday at 800 starts Monday at 1,300. It starts over when a new season begins. Someone joining mid-week gets the full 500 for that week, and days before they joined are never penalized.
-- Leagues are scored completely separately. You play in one **current** league at a time (marked in Your Leagues on Home; **Select** switches): Home shows its score and activities, and everything you log counts only there (`entries.league_id`). A league you create or join becomes current and starts you at 500 for that week; nothing logged elsewhere, or before you joined, carries in.
+- One log counts in every league you're in that counts that activity (a league's custom activities only in that league). Each league scores you from the day you joined it, so a league you create or join starts you at 500 for that week. Home lists every activity from all your leagues in one place; its score panel shows one league at a time: **Current** in Your Leagues marks it, and **Select** switches it. The day's points beside Today / Yesterday follow the selected league.
 - Each league scores with its own activities. Each week uses the rules in effect when it ended, so changing a league's scoring only affects the current week and later.
 - Leaderboards show scores only, never individual activities.
 
@@ -80,14 +80,14 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 - Commissioners and co-commissioners can rename a league from the league page ("Edit name").
 - The commissioner can delete a league for everyone ("Delete League", after a confirmation). Its members, rules, custom activities, past seasons, and entries logged for its custom activities go with it; players' other logs stay.
 - The player who creates a league is its **commissioner**. They can promote members to **co-commissioner**. Co-commissioners can change scoring, but only the commissioner can add or remove co-commissioners. If the commissioner leaves or deletes their account, a co-commissioner takes over, or else the longest-standing member.
-- Commissioners choose which activities count in their league on the league page. Leaderboards score each player under that league's rules. Home shows only the activities your current league has turned on: its counted built-in activities and its live custom activities.
+- Commissioners choose which activities count in their league on the league page. Leaderboards score each player under that league's rules. Home offers the built-in activities at least one of your leagues counts (every activity if you're in no league yet), plus each league's live custom activities under its name.
 - Rule changes are stored in `league_rule_changes` (what's turned **off**, so new activities count by default). The current week always uses the current rules. Each past week uses the rules in effect when that week ended in the player's timezone (`shared/leagueRules.ts`).
 
 ## Custom activities
 
 - Commissioners and co-commissioners can add up to 20 custom activities to a league from the Scoring card ("+ Add Custom Activity"). Each has a name, a type (Cut back, In moderation, or Do more), points (25, 50, or 100), increments (each time or per 30 min), and a limit (none; 1x/day or 2x/day for each-time activities; 1, 2 or 3 hrs/day for per-30-min ones). "In moderation" can't be 1x/day.
 - Custom activities show a flag in their type's color: red for Cut back, yellow for In moderation, green for Do more.
-- Players log a league's custom activities on Home while it's their current league (under Custom). They count only in that league.
+- Players log a league's custom activities on Home, under the league's name. They count only in that league.
 - Each custom activity has a checkbox on the Scoring card, like the built-in ones. Turning one off works the same way: it stops counting from this week on, past weeks keep the rules they had, and it's stored with the other rule changes as `custom:<id>` in `league_rule_changes.disabled`. Home hides a custom activity that's turned off.
 - Deleting a custom activity removes it from Home and stops new logs. Entries already logged keep counting, so past standings don't change. Custom activities live in `league_activities`; their entries use the type `custom:<id>` (`shared/custom.ts`).
 
@@ -108,13 +108,13 @@ A cron trigger runs every 15 minutes (`worker/reminders.ts`). In each player's o
 - **8:30pm:** "Log your day", if today isn't logged yet.
 - **9:00am:** "Yesterday isn't logged yet", if yesterday still isn't logged (it locks at midnight that night).
 
-Each league is logged separately, so a reminder goes out when any of a player's leagues is unlogged for that day (counting a league only from the day they joined it), and names those leagues when they're in more than one. Only players with reminders on (the default) who have logged in the last 14 days, or signed up in that time, get them. `reminder_log` makes each reminder go out at most once. Mail is sent from `reminders@quittah.com` through Cloudflare Email Service (the `EMAIL` binding; quittah.com is onboarded as a sending domain). Every email carries RFC 8058 one-click `List-Unsubscribe` headers and a link to `/email/unsubscribe`. Players can also toggle reminders in Settings.
+Only players with reminders on (the default) who have logged in the last 14 days, or signed up in that time, get them. `reminder_log` makes each reminder go out at most once. Mail is sent from `reminders@quittah.com` through Cloudflare Email Service (the `EMAIL` binding; quittah.com is onboarded as a sending domain). Every email carries RFC 8058 one-click `List-Unsubscribe` headers and a link to `/email/unsubscribe`. Players can also toggle reminders in Settings.
 
 To test locally, trigger the cron with `curl -X POST -H 'Content-Type: application/json' -d '{"cron":"*/15 * * * *"}' "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?worker=quittah"`. Simulated emails are written under `.cloudflare/tmp/email/`.
 
 ## Weekly summary emails
 
-On Monday between 10am and 12:30pm in each player's timezone, the same cron sends last week's summary (`worker/summary.ts`): one email with a section per league, each with its own short AI-written recap of what was logged there, the week's activity points, the week before, days logged, and the player's season score and rank.
+On Monday between 10am and 12:30pm in each player's timezone, the same cron sends last week's summary (`worker/summary.ts`): one email with a section per league, each with its own short AI-written recap of the week scored under that league's rules, the week's activity points, the week before, days logged, and the player's season score and rank.
 
 - Written by Workers AI (`@cf/openai/gpt-oss-120b`, the `AI` binding). The model sees only activity counts and points: never names, email addresses, league names, or custom activity names. If the AI call fails, the email carries a plain recap built from the numbers instead.
 - Goes to every player with weekly summaries on (the default) who had signed up by the end of that week, including weeks with nothing logged. `reminder_log` (kind `weekly`, date = the week's Monday) makes it go out once.

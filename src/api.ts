@@ -16,6 +16,12 @@ export interface Me {
     weeklySummaryEnabled: boolean;
   };
   today: string;
+  /** Yesterday can still be logged. */
+  yesterdayOpen: boolean;
+  /** Today's and yesterday's logs, across all your leagues (logs are shared). */
+  day: { today: DaySummary; yesterday: DaySummary };
+  /** Built-in activities at least one of your leagues counts (all of them if you're in no league). */
+  activities: ActivityType[];
   leagues: {
     id: string;
     name: string;
@@ -24,22 +30,18 @@ export interface Me {
     season: Season;
     /** Your score this season. */
     score: number;
-    /** The league Home shows and logs into. */
+    /** The league shown in Home's score panel. */
     current: boolean;
-  }[];
-  /** The current league: what Home shows and logs into. Null only when you're in no league. */
-  current: {
-    leagueId: string;
-    week: WeekSummary;
-    yesterday: DaySummary;
-    /** Yesterday can still be logged (and you were in this league then). */
-    yesterdayOpen: boolean;
-    /** Built-in activities this league counts. */
-    activities: ActivityType[];
-    /** Its custom activities. */
+    /** Its live custom activities; they count only in this league. */
     customActivities: CustomActivity[];
     /** Custom activity types it has turned off. */
     customOff: string[];
+  }[];
+  /** The score panel: the selected league's week, and today's and yesterday's points under its rules. */
+  current: {
+    leagueId: string;
+    week: WeekSummary;
+    points: { today: number; yesterday: number };
   } | null;
 }
 
@@ -104,11 +106,10 @@ export const api = {
   /** Emails you last week's summary now. */
   sendWeeklySummary: () => request<{ ok: true; sentTo: string; usedAi: boolean }>("POST", "/me/weekly-summary"),
   setDisplayName: (displayName: string | null) => request<Me>("PUT", "/me", { displayName }),
-  /** Log one in a league (the current one on Home). It counts only there. */
-  addEntry: (leagueId: string, date: string, type: string) => request<Me>("POST", "/entries", { leagueId, date, type }),
-  removeEntry: (leagueId: string, date: string, type: string) =>
-    request<Me>("POST", "/entries/remove", { leagueId, date, type }),
-  /** Choose the league Home shows and logs into. */
+  /** Log one. It counts in every league you're in that counts it. */
+  addEntry: (date: string, type: string) => request<Me>("POST", "/entries", { date, type }),
+  removeEntry: (date: string, type: string) => request<Me>("POST", "/entries/remove", { date, type }),
+  /** Choose the league shown in Home's score panel. */
   setCurrentLeague: (leagueId: string) => request<Me>("PUT", "/me", { currentLeagueId: leagueId }),
   createLeague: (name: string) => request<{ id: string }>("POST", "/leagues", { name }),
   league: (id: string) => request<LeagueView>("GET", `/leagues/${encodeURIComponent(id)}`),
