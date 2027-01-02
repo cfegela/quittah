@@ -168,11 +168,12 @@ export function factsPrompt(f: WeekFacts): string {
     `Points by day: ${f.days.map((d) => `${d.day} ${d.logged ? d.points : "not logged"}`).join(", ")}.`,
   ];
   const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+  const times = (n: number) => `${n} time${n === 1 ? "" : "s"}`;
   const earned = f.activities.filter((a) => a.points > 0);
   const lost = f.activities.filter((a) => a.points < 0);
   const even = f.activities.filter((a) => a.points === 0);
   const list = (xs: WeekFacts["activities"]) =>
-    xs.map((a) => `${a.label} (${a.group}): logged ${a.count} time${a.count === 1 ? "" : "s"}, ${signed(a.points)} points`).join("; ");
+    xs.map((a) => `${a.label} (${a.group}): logged ${times(a.count)}, ${signed(a.points)} points`).join("; ");
   if (!f.activities.length) lines.push("No activities logged.");
   if (earned.length) {
     lines.push(`Points earned: ${signed(earned.reduce((n, a) => n + a.points, 0))} in total, from ${list(earned)}.`);
@@ -183,13 +184,13 @@ export function factsPrompt(f: WeekFacts): string {
     // Their names are written by commissioners, so only counts and points go to the model.
     const n = f.leagueActivities.reduce((sum, a) => sum + a.count, 0);
     const pts = f.leagueActivities.reduce((sum, a) => sum + a.points, 0);
-    lines.push(`League-only activities (names not shared): logged ${n} times, ${signed(pts)} points in total.`);
+    lines.push(`League-only activities (names not shared): logged ${times(n)}, ${signed(pts)} points in total.`);
   }
   if (f.personal) {
     // Only counts by flag color: the names are the player's own.
     const p = f.personal;
     lines.push(
-      `Personal flags (not scored, names not shared): green flags logged ${p.green.count} times (${p.green.previous} the week before); red flags logged ${p.red.count} times (${p.red.previous} the week before).`,
+      `Personal flags (not scored, names not shared): green flags logged ${times(p.green.count)} (${p.green.previous} the week before); red flags logged ${times(p.red.count)} (${p.red.previous} the week before).`,
     );
   }
   return lines.join("\n");

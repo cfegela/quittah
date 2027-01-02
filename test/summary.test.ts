@@ -72,7 +72,7 @@ describe("weekFacts", () => {
     expect(prompt).toContain("Physical Exercise");
     expect(prompt).not.toContain("Walk the dog");
     expect(prompt).not.toContain("Book Club");
-    expect(prompt).toContain("League-only activities (names not shared): logged 1 times, +25 points in total.");
+    expect(prompt).toContain("League-only activities (names not shared): logged 1 time, +25 points in total.");
   });
 });
 
@@ -172,7 +172,7 @@ describe("personal flags", () => {
 
   it("gives the model counts by flag only, never names", () => {
     const prompt = factsPrompt(facts);
-    expect(prompt).toContain("green flags logged 2 times (0 the week before); red flags logged 1 times (2 the week before)");
+    expect(prompt).toContain("green flags logged 2 times (0 the week before); red flags logged 1 time (2 the week before)");
     expect(prompt).not.toContain("Meditate");
     expect(prompt).not.toContain("Doomscrolling");
   });

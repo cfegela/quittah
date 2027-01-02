@@ -596,10 +596,6 @@ api.post("/entries/remove", async (c) => {
 
 // ---- Personal activities: the player's own, unscored, seen only by them ----
 
-async function ownPersonal(env: Env, userId: string, id: string): Promise<boolean> {
-  return (await env.DB.prepare("SELECT 1 FROM personal_activities WHERE id = ? AND user_id = ?").bind(id, userId).first()) !== null;
-}
-
 api.post("/personal-activities", async (c) => {
   const userId = c.get("userId");
   const input = validatePersonal(await readJson(c));
@@ -642,14 +638,17 @@ api.delete("/personal-activities/:id", async (c) => {
 api.post("/personal-entries", async (c) => {
   const userId = c.get("userId");
   const body = await readJson<{ date: string; activityId: string }>(c);
-  if (typeof body.activityId !== "string" || !(await ownPersonal(c.env, userId, body.activityId))) {
-    return c.json({ error: "Unknown activity" }, 400);
-  }
+  if (typeof body.activityId !== "string") return c.json({ error: "Unknown activity" }, 400);
   const date = await checkLoggable(c, body.date);
   if (date instanceof Response) return date;
-  await c.env.DB.prepare("INSERT INTO personal_entries (id, user_id, activity_id, date, created_at) VALUES (?, ?, ?, ?, ?)")
+  // Checks the activity is yours in the same statement, so one deleted a moment ago is refused, not an error.
+  const insert = await c.env.DB.prepare(
+    `INSERT INTO personal_entries (id, user_id, activity_id, date, created_at)
+     SELECT ?1, ?2, ?3, ?4, ?5 WHERE EXISTS (SELECT 1 FROM personal_activities WHERE id = ?3 AND user_id = ?2)`,
+  )
     .bind(crypto.randomUUID(), userId, body.activityId, date, Date.now())
     .run();
+  if (insert.meta.changes === 0) return c.json({ error: "Unknown activity" }, 400);
   return c.json(await meState(c.env, userId));
 });
 
