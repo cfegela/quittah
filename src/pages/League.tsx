@@ -170,12 +170,15 @@ export function LeaguePage({ id, me, onLeft }: { id: string; me: Me; onLeft: () 
         </div>
       </section>
 
-      <div className="league-exit">
-        <button className="btn btn-ghost danger" onClick={leave}>Leave League</button>
-        {view.league.myRole === "commissioner" && (
-          <button className="btn btn-ghost danger delete-league" onClick={deleteLeague}>Delete League</button>
-        )}
-      </div>
+      <section className="card danger-zone">
+        <h2>Danger Zone</h2>
+        <div className="league-exit">
+          <button className="btn btn-ghost danger" onClick={leave}>Leave League</button>
+          {view.league.myRole === "commissioner" && (
+            <button className="btn btn-ghost danger delete-league" onClick={deleteLeague}>Delete League</button>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
