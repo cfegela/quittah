@@ -551,8 +551,12 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .message-name { font-weight: 900; overflow-wrap: anywhere; }
 .message.mine .message-name { color: var(--gold); }
 .message-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
-.message-actions { display: flex; gap: 14px; margin-top: 6px; }
+.message-actions { display: flex; gap: 12px; margin-top: 4px; }
 .danger-link { color: var(--bad); }
+/* Quiet, small text controls so they don't compete with the posts. */
+.message-actions .link-button { font-size: 0.72rem; font-weight: 600; color: var(--muted); text-decoration: none; opacity: 0.75; }
+@media (hover: hover) { .message-actions .link-button:hover:not(:disabled) { opacity: 1; text-decoration: underline; } .message-actions .danger-link:hover:not(:disabled) { color: var(--bad); } }
+
 /* The board's compose box: docked to the bottom of the screen, text box and Post side by side. */
 .composer-dock {
   position: sticky; bottom: 0; z-index: 5; flex-direction: row; align-items: flex-end; gap: 10px;
