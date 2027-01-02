@@ -481,7 +481,7 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
         </div>
       )}
       <button className="link-button add-custom" onClick={() => setModal(null)}>
-        + Add Custom Activity
+        + Add Custom League Activity
       </button>
       {error && <p className="error">{error}</p>}
       {modal !== undefined && (
@@ -568,7 +568,7 @@ function CustomActivityModal({
   return (
     <dialog ref={dialog} className="modal" onClose={onClose} onCancel={onClose}>
       <form className="modal-body" onSubmit={save}>
-        <h2>{activity ? "Edit Custom Activity" : "Add Custom Activity"}</h2>
+        <h2>{activity ? "Edit Custom League Activity" : "Add Custom League Activity"}</h2>
         <p className="muted small">
           {activity
             ? "Changes apply to points already logged for it, too."

@@ -85,7 +85,7 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 
 ## Custom activities
 
-- Commissioners and co-commissioners can add up to 20 custom activities to a league from the Scoring card ("+ Add Custom Activity"). Each has a name, a type (Cut back, In moderation, or Do more), points (25, 50, or 100), increments (each time or per 30 min), and a limit (none; 1x/day or 2x/day for each-time activities; 1, 2 or 3 hrs/day for per-30-min ones). "In moderation" can't be 1x/day.
+- Commissioners and co-commissioners can add up to 20 custom activities to a league from the Scoring card ("+ Add Custom League Activity"). Each has a name, a type (Cut back, In moderation, or Do more), points (25, 50, or 100), increments (each time or per 30 min), and a limit (none; 1x/day or 2x/day for each-time activities; 1, 2 or 3 hrs/day for per-30-min ones). "In moderation" can't be 1x/day.
 - Custom activities show a flag in their type's color: red for Cut back, yellow for In moderation, green for Do more.
 - Players log a league's custom activities on Home, under the league's name. They count only in that league.
 - Each custom activity has a checkbox on the Scoring card, like the built-in ones. Turning one off works the same way: it stops counting from this week on, past weeks keep the rules they had, and it's stored with the other rule changes as `custom:<id>` in `league_rule_changes.disabled`. Home hides a custom activity that's turned off.
