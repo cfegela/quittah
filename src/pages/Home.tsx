@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { categoryOf, customPoints, describeCustom } from "../../shared/custom";
 import { ActivityIcon } from "../ActivityIcon";
 import { Flag } from "../Flag";
+import { PencilIcon } from "../icons";
 import { FLAG_CHOICES, PERSONAL_LIMITS, type PersonalFlag } from "../../shared/personal";
 import { ACTIVITIES, ACTIVITY_GROUPS, pointsFor } from "../../shared/rules";
 import { addDays, type DaySummary } from "../../shared/week";
@@ -252,18 +253,15 @@ function ActivityRow(props: {
     <li className="activity">
       <span className="activity-tile" aria-hidden="true">{emoji}</span>
       <div className="activity-text">
-        <div className="activity-label">{label}</div>
-        <div className="activity-rule">
-          {rule}
+        <div className="activity-label">
+          {label}
           {props.onEdit && (
-            <>
-              {" · "}
-              <button className="link-button activity-edit" onClick={props.onEdit} aria-label={`Edit ${label}`}>
-                Edit
-              </button>
-            </>
+            <button className="icon-button activity-edit" onClick={props.onEdit} aria-label={`Edit ${label}`} title="Edit">
+              <PencilIcon />
+            </button>
           )}
         </div>
+        <div className="activity-rule">{rule}</div>
       </div>
       <div className="counter">
         <button className="round" aria-label={`Remove one ${unit}`} disabled={busy || count === 0} onClick={props.onRemove}>

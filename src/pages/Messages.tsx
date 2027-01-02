@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { api, type Me, type Message } from "../api";
 import { useLiveUpdates } from "../live";
+import { PencilIcon, TrashIcon } from "../icons";
 import { Link } from "../router";
 
 const MAX = 500;
@@ -198,28 +199,12 @@ function Board({ league, onRead }: { league: Me["leagues"][number]; onRead: () =
 
 function MessageItem({ leagueId, message: m, onChanged }: { leagueId: string; message: Message; onChanged: () => Promise<void> }) {
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(m.body);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (!text.trim() || text.trim() === m.body) return setEditing(false);
-    setBusy(true);
-    setError(null);
-    try {
-      await api.editMessage(leagueId, m.id, text.trim());
-      setEditing(false);
-      await onChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save");
-    } finally {
-      setBusy(false);
-    }
-  }
-
+  // A commissioner removing someone else's post (your own are deleted from the edit modal).
   async function remove() {
-    if (!confirm(m.mine ? "Delete your message?" : `Delete ${m.name}'s message?`)) return;
+    if (!confirm(`Delete ${m.name}'s message?`)) return;
     setBusy(true);
     try {
       await api.deleteMessage(leagueId, m.id);
@@ -239,46 +224,99 @@ function MessageItem({ leagueId, message: m, onChanged }: { leagueId: string; me
             {when(m.createdAt)}
             {m.editedAt && " · edited"}
           </span>
-          {!editing && m.mine && (
-            <button className="icon-button" disabled={busy} onClick={() => setEditing(true)} aria-label="Edit message" title="Edit">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />
-                <path d="M13.5 6.5l4 4" />
-              </svg>
+          {m.mine ? (
+            <button className="icon-button" onClick={() => setEditing(true)} aria-label="Edit message" title="Edit">
+              <PencilIcon />
             </button>
-          )}
-          {!editing && m.canDelete && (
-            <button
-              className="icon-button danger-icon"
-              disabled={busy}
-              onClick={remove}
-              aria-label={m.mine ? "Delete message" : `Delete ${m.name}'s message`}
-              title="Delete"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 7h16" />
-                <path d="M9 7V4.5h6V7" />
-                <path d="M6 7l1 13h10l1-13" />
-                <path d="M10 11v5M14 11v5" />
-              </svg>
-            </button>
+          ) : (
+            m.canDelete && (
+              <button
+                className="icon-button danger-icon"
+                disabled={busy}
+                onClick={remove}
+                aria-label={`Delete ${m.name}'s message`}
+                title="Delete"
+              >
+                <TrashIcon />
+              </button>
+            )
           )}
         </span>
       </div>
-      {editing ? (
-        <form className="composer" onSubmit={save}>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX} rows={3} autoFocus aria-label="Edit message" />
-          <div className="composer-row">
-            <button type="button" className="btn btn-ghost btn-small" onClick={() => { setEditing(false); setText(m.body); }}>
-              Cancel
-            </button>
-            <button className="btn btn-small" disabled={busy || !text.trim()}>Save</button>
-          </div>
-        </form>
-      ) : (
-        <p className="message-body">{m.body}</p>
-      )}
+      <p className="message-body">{m.body}</p>
       {error && <p className="error">{error}</p>}
+      {editing && <EditMessageModal leagueId={leagueId} message={m} onChanged={onChanged} onClose={() => setEditing(false)} />}
     </li>
+  );
+}
+
+/** Edit or delete your own post. */
+function EditMessageModal({
+  leagueId,
+  message: m,
+  onChanged,
+  onClose,
+}: {
+  leagueId: string;
+  message: Message;
+  onChanged: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [text, setText] = useState(m.body);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  async function act(fn: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      dialog.current?.close();
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setBusy(false);
+    }
+  }
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    const body = text.trim();
+    if (!body) return;
+    if (body === m.body) return dialog.current?.close();
+    void act(() => api.editMessage(leagueId, m.id, body));
+  }
+
+  function remove() {
+    if (!confirm("Delete your message?")) return;
+    void act(() => api.deleteMessage(leagueId, m.id));
+  }
+
+  return (
+    <dialog ref={dialog} className="modal" onClose={onClose} onCancel={onClose}>
+      <form className="modal-body" onSubmit={save}>
+        <h2>Edit Message</h2>
+        <label className="field">
+          <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX} rows={5} autoFocus aria-label="Message" />
+        </label>
+        {error && <p className="error">{error}</p>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost danger" disabled={busy} onClick={remove}>
+            Delete
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+          <button className="btn" disabled={busy || !text.trim()}>
+            {busy ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }

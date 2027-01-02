@@ -535,14 +535,11 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .board-unread { min-width: 18px; padding: 1px 6px; border-radius: 999px; font-size: 0.7rem; font-weight: 900; background: var(--bad); color: #2a1300; }
 .board .league-head h2 { margin: 0; }
 .composer { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.composer textarea {
+.composer textarea, .modal textarea {
   width: 100%; box-sizing: border-box; resize: vertical; min-height: 72px; padding: 10px 12px; border-radius: 12px;
   font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
 }
-.composer textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
-.composer-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
-.composer-row > .muted { margin-right: auto; }
-.composer-row .warn { color: var(--gold); }
+.composer textarea:focus-visible, .modal textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .board-spinner { margin: 20px auto; }
 .message-list { list-style: none; margin: 16px 0 0; padding: 0; }
 .message { padding: 12px 0; border-top: 1px solid var(--line); }
@@ -552,6 +549,8 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .message.mine .message-name { color: var(--gold); }
 .message-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
 .message-side { display: flex; align-items: center; gap: 2px; flex: none; }
+/* The pencil beside a personal activity's name. */
+.activity-edit { vertical-align: middle; margin: -8px 0 -6px 2px; }
 /* Edit and delete on a post: small line icons at the right, with a bigger tap area than they look. */
 .icon-button {
   display: inline-grid; place-items: center; width: 30px; height: 30px; margin: -6px -4px -6px 2px; padding: 0;
@@ -573,5 +572,6 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 }
 .composer-dock textarea { flex: 1; min-height: 44px; max-height: 40vh; resize: none; }
 .composer-side { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.composer-side .warn { color: var(--gold); }
 .composer-side .btn { height: 44px; padding: 0 18px; }
 .board-older { display: block; margin: 10px auto 0; }
