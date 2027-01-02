@@ -551,14 +551,19 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .message-name { font-weight: 900; overflow-wrap: anywhere; }
 .message.mine .message-name { color: var(--gold); }
 .message-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
-.message-actions { display: flex; gap: 12px; margin-top: 4px; }
-/* Edit on a personal activity's row: small and quiet, like the board's controls. */
-.activity-edit { font-size: inherit; font-weight: 600; color: var(--muted); text-decoration: none; }
-@media (hover: hover) { .activity-edit:hover { text-decoration: underline; } }
-.danger-link { color: var(--bad); }
-/* Quiet, small text controls so they don't compete with the posts. */
-.message-actions .link-button { font-size: 0.72rem; font-weight: 600; color: var(--muted); text-decoration: none; opacity: 0.75; }
-@media (hover: hover) { .message-actions .link-button:hover:not(:disabled) { opacity: 1; text-decoration: underline; } .message-actions .danger-link:hover:not(:disabled) { color: var(--bad); } }
+.message-side { display: flex; align-items: center; gap: 2px; flex: none; }
+/* Edit and delete on a post: small line icons at the right, with a bigger tap area than they look. */
+.icon-button {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; margin: -6px -4px -6px 2px; padding: 0;
+  background: none; border: 0; border-radius: 8px; color: var(--muted); opacity: 0.7; cursor: pointer;
+}
+.icon-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-button:disabled { opacity: 0.3; cursor: default; }
+.icon-button:active:not(:disabled) { opacity: 1; }
+@media (hover: hover) {
+  .icon-button:hover:not(:disabled) { opacity: 1; background: var(--card-2); color: var(--text); }
+  .icon-button.danger-icon:hover:not(:disabled) { color: var(--bad); }
+}
 
 /* The board's compose box: docked to the bottom of the screen, text box and Post side by side. */
 .composer-dock {

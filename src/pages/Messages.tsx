@@ -234,9 +234,35 @@ function MessageItem({ leagueId, message: m, onChanged }: { leagueId: string; me
     <li className={`message ${m.mine ? "mine" : ""}`}>
       <div className="message-meta">
         <span className="message-name">{m.name}</span>
-        <span className="muted small">
-          {when(m.createdAt)}
-          {m.editedAt && " · edited"}
+        <span className="message-side">
+          <span className="muted small">
+            {when(m.createdAt)}
+            {m.editedAt && " · edited"}
+          </span>
+          {!editing && m.mine && (
+            <button className="icon-button" disabled={busy} onClick={() => setEditing(true)} aria-label="Edit message" title="Edit">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />
+                <path d="M13.5 6.5l4 4" />
+              </svg>
+            </button>
+          )}
+          {!editing && m.canDelete && (
+            <button
+              className="icon-button danger-icon"
+              disabled={busy}
+              onClick={remove}
+              aria-label={m.mine ? "Delete message" : `Delete ${m.name}'s message`}
+              title="Delete"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16" />
+                <path d="M9 7V4.5h6V7" />
+                <path d="M6 7l1 13h10l1-13" />
+                <path d="M10 11v5M14 11v5" />
+              </svg>
+            </button>
+          )}
         </span>
       </div>
       {editing ? (
@@ -251,20 +277,6 @@ function MessageItem({ leagueId, message: m, onChanged }: { leagueId: string; me
         </form>
       ) : (
         <p className="message-body">{m.body}</p>
-      )}
-      {!editing && (m.mine || m.canDelete) && (
-        <div className="message-actions">
-          {m.mine && (
-            <button className="link-button" disabled={busy} onClick={() => setEditing(true)}>
-              Edit
-            </button>
-          )}
-          {m.canDelete && (
-            <button className="link-button danger-link" disabled={busy} onClick={remove}>
-              Delete
-            </button>
-          )}
-        </div>
       )}
       {error && <p className="error">{error}</p>}
     </li>
