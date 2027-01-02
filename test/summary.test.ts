@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSummary, dueWeeklySummary, factsPrompt, fallbackSummary, shortName, summaryEmail, weekFacts } from "../worker/summary";
+import { cleanSummary, dueWeeklySummary, factsPrompt, fallbackSummary, personalWeek, shortName, summaryEmail, weekFacts } from "../worker/summary";
 
 const at = (date: string, hh: number, mm = 0) => ({ date, minutes: hh * 60 + mm });
 
@@ -127,5 +127,62 @@ describe("shortName", () => {
     const long = "The Extremely Long Named Sober October Fantasy League";
     expect(shortName(long)).toBe("The Extremely Long Named So…");
     expect([...shortName(long)].length).toBe(28);
+  });
+});
+
+describe("personal flags", () => {
+  const activities = [
+    { id: "m", label: "Meditate", flag: "green" as const },
+    { id: "d", label: "Doomscrolling", flag: "red" as const },
+    { id: "q", label: "Quiet one", flag: "green" as const },
+  ];
+  const logs = [
+    { activity_id: "m", date: "2026-12-28" },
+    { activity_id: "m", date: "2026-12-30" },
+    { activity_id: "d", date: "2027-01-03" },
+    { activity_id: "d", date: "2026-12-22" }, // the week before
+    { activity_id: "d", date: "2026-12-23" },
+    { activity_id: "gone", date: "2026-12-29" }, // deleted since
+  ];
+
+  it("counts by flag against the week before, and by activity for the email", () => {
+    const p = personalWeek(activities, logs, "2026-12-28")!;
+    expect(p.green).toEqual({ count: 2, previous: 0 });
+    expect(p.red).toEqual({ count: 1, previous: 2 });
+    expect(p.activities).toEqual([
+      { label: "Meditate", flag: "green", count: 2 },
+      { label: "Doomscrolling", flag: "red", count: 1 },
+    ]);
+  });
+
+  it("is left out when nothing was logged either week", () => {
+    expect(personalWeek(activities, [], "2026-12-28")).toBeNull();
+    expect(personalWeek([], logs, "2026-12-28")).toBeNull();
+  });
+
+  const facts = {
+    ...weekFacts({
+      data: { startDate: "2026-12-21", entries: [], checkins: new Set<string>() },
+      weekStart: "2026-12-28",
+      today: "2027-01-04",
+      league: { name: "L", season: 1, seasonEnded: false, score: 500, rank: null, of: 1 },
+    }),
+    personal: personalWeek(activities, logs, "2026-12-28"),
+  };
+
+  it("gives the model counts by flag only, never names", () => {
+    const prompt = factsPrompt(facts);
+    expect(prompt).toContain("green flags logged 2 times (0 the week before); red flags logged 1 times (2 the week before)");
+    expect(prompt).not.toContain("Meditate");
+    expect(prompt).not.toContain("Doomscrolling");
+  });
+
+  it("lists them by name once, in the player's own email", () => {
+    const mail = summaryEmail({ name: "Pam", email: "pam@example.com", unsubscribe_token: "b".repeat(32) }, [
+      { facts, summary: fallbackSummary(facts) },
+      { facts: { ...facts, personal: undefined }, summary: fallbackSummary(facts) },
+    ]);
+    expect(mail.text).toContain("PERSONAL FLAGS\n\nMeditate (green flag): 2 times\nDoomscrolling (red flag): 1 time");
+    expect(mail.text.match(/PERSONAL FLAGS/g)).toHaveLength(1);
   });
 });

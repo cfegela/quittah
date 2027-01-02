@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { ACTIVITIES, ACTIVITY_BY_TYPE, isActivityType } from "../shared/rules";
 import { countedAt, customOffAt, localMidnightUtc, parseDisabled, type RulesChange } from "../shared/leagueRules";
 import { CUSTOM_LIMITS, customIdOf, customType, validateCustom, type CustomActivity } from "../shared/custom";
+import { PERSONAL_LIMITS, validatePersonal, type PersonalActivity, type PersonalFlag } from "../shared/personal";
 import {
   addDays,
   canLog,
@@ -21,7 +22,7 @@ import { createLeague } from "./leagues";
 import { finalizeDue, rankOf, rolloverDue, seasonFor, seasonWindow, withRanks, type Season, type Standing } from "../shared/season";
 import type { AppEnv, Env } from "./env";
 import { emailRoutes, localClock, sendDueReminders } from "./reminders";
-import { aiSummary, dueWeeklySummary, fallbackSummary, summaryEmail, weekFacts, type WeekFacts } from "./summary";
+import { aiSummary, dueWeeklySummary, fallbackSummary, personalWeek, summaryEmail, weekFacts, type WeekFacts } from "./summary";
 
 export { LeagueRoom } from "./leagueRoom";
 
@@ -228,6 +229,7 @@ api.use("*", async (c, next) => {
       c.req.method === "POST" &&
       (p === "/api/leagues" ||
         /\/custom-activities$/.test(p) ||
+        p === "/api/personal-activities" ||
         /\/messages$/.test(p) ||
         /^\/api\/invites\/[^/]+\/join$/.test(p));
     if (creates && !(await c.env.CREATE_LIMITER.limit({ key: userId })).success) {
@@ -254,7 +256,9 @@ function currentLeagueOf<T extends { id: string }>(leagues: T[], chosen: string 
 
 async function meState(env: Env, userId: string) {
   const at = new Date();
-  const [userRes, entriesRes, leaguesRes, rulesRes, customRes, previousRes, unreadRes] = await env.DB.batch([
+  // Personal logs from a little before today anywhere, for today's and yesterday's counts.
+  const recent = addDays(at.toISOString().slice(0, 10), -3);
+  const [userRes, entriesRes, leaguesRes, rulesRes, customRes, previousRes, unreadRes, personalRes, personalLogRes] = await env.DB.batch([
     env.DB.prepare(
       `SELECT id, COALESCE(display_name, name) AS name, name AS google_name, display_name, email,
               timezone, start_date, reminders_enabled, weekly_summary_enabled, current_league_id
@@ -289,6 +293,10 @@ async function meState(env: Env, userId: string) {
            (SELECT r.read_at FROM message_reads r WHERE r.user_id = m.user_id AND r.league_id = m.league_id), m.joined_at)
        WHERE m.user_id = ? GROUP BY m.league_id`,
     ).bind(userId),
+    env.DB.prepare("SELECT id, label, flag FROM personal_activities WHERE user_id = ? ORDER BY created_at").bind(userId),
+    env.DB.prepare(
+      "SELECT activity_id, date, COUNT(*) AS n FROM personal_entries WHERE user_id = ? AND date >= ? GROUP BY activity_id, date",
+    ).bind(userId, recent),
   ]);
   const unread = new Map((unreadRes.results as { league_id: string; n: number }[]).map((r) => [r.league_id, r.n] as const));
   const previous = new Map(
@@ -339,6 +347,15 @@ async function meState(env: Env, userId: string) {
   const activities = ACTIVITIES.map((a) => a.type).filter((type) => myLeagues.length === 0 || inPlay.has(type));
   // The score panel: the selected league's score, week, and each day's points under its rules.
   const panel = current ? leagues.find((l) => l.id === current.id)!._score : null;
+  // Personal activities aren't scored: just what you logged today and yesterday.
+  const personalLogs = personalLogRes.results as { activity_id: string; date: string; n: number }[];
+  const personalCount = (id: string, date: string) => personalLogs.find((r) => r.activity_id === id && r.date === date)?.n ?? 0;
+  const personal = (personalRes.results as unknown as PersonalActivity[]).map((a) => ({
+    id: a.id,
+    label: a.label,
+    flag: a.flag,
+    counts: { today: personalCount(a.id, today), yesterday: personalCount(a.id, yesterday) },
+  }));
 
   return {
     user: {
@@ -356,6 +373,7 @@ async function meState(env: Env, userId: string) {
     // Today's and yesterday's logs, across all your leagues.
     day: { today: findDay(all, today), yesterday: findDay(all, yesterday) },
     activities,
+    personal,
     leagues: leagues.map(({ _score, ...l }) => l),
     current: panel
       ? {
@@ -573,6 +591,80 @@ api.post("/entries/remove", async (c) => {
     .bind(userId, date, body.type)
     .run();
   notifyLeaguesOf(c, userId);
+  return c.json(await meState(c.env, userId));
+});
+
+// ---- Personal activities: the player's own, unscored, seen only by them ----
+
+async function ownPersonal(env: Env, userId: string, id: string): Promise<boolean> {
+  return (await env.DB.prepare("SELECT 1 FROM personal_activities WHERE id = ? AND user_id = ?").bind(id, userId).first()) !== null;
+}
+
+api.post("/personal-activities", async (c) => {
+  const userId = c.get("userId");
+  const input = validatePersonal(await readJson(c));
+  if ("error" in input) return c.json(input, 400);
+  // The cap and the insert run as one statement so a burst of taps can't pass it.
+  const insert = await c.env.DB.prepare(
+    `INSERT INTO personal_activities (id, user_id, label, flag, created_at)
+     SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM personal_activities WHERE user_id = ?2) < ?6`,
+  )
+    .bind(crypto.randomUUID(), userId, input.label, input.flag, Date.now(), PERSONAL_LIMITS.perPlayer)
+    .run();
+  if (insert.meta.changes === 0) {
+    return c.json({ error: `You can have up to ${PERSONAL_LIMITS.perPlayer} personal activities.` }, 409);
+  }
+  return c.json(await meState(c.env, userId));
+});
+
+api.put("/personal-activities/:id", async (c) => {
+  const userId = c.get("userId");
+  const input = validatePersonal(await readJson(c));
+  if ("error" in input) return c.json(input, 400);
+  const res = await c.env.DB.prepare("UPDATE personal_activities SET label = ?, flag = ? WHERE id = ? AND user_id = ?")
+    .bind(input.label, input.flag, c.req.param("id"), userId)
+    .run();
+  if (res.meta.changes === 0) return c.json({ error: "Not found" }, 404);
+  return c.json(await meState(c.env, userId));
+});
+
+// Deleting one deletes its logs too.
+api.delete("/personal-activities/:id", async (c) => {
+  const userId = c.get("userId");
+  const res = await c.env.DB.prepare("DELETE FROM personal_activities WHERE id = ? AND user_id = ?")
+    .bind(c.req.param("id"), userId)
+    .run();
+  if (res.meta.changes === 0) return c.json({ error: "Not found" }, 404);
+  return c.json(await meState(c.env, userId));
+});
+
+// Logging one: any number a day, on the same days you can log anything else. No league hears about it.
+api.post("/personal-entries", async (c) => {
+  const userId = c.get("userId");
+  const body = await readJson<{ date: string; activityId: string }>(c);
+  if (typeof body.activityId !== "string" || !(await ownPersonal(c.env, userId, body.activityId))) {
+    return c.json({ error: "Unknown activity" }, 400);
+  }
+  const date = await checkLoggable(c, body.date);
+  if (date instanceof Response) return date;
+  await c.env.DB.prepare("INSERT INTO personal_entries (id, user_id, activity_id, date, created_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), userId, body.activityId, date, Date.now())
+    .run();
+  return c.json(await meState(c.env, userId));
+});
+
+api.post("/personal-entries/remove", async (c) => {
+  const userId = c.get("userId");
+  const body = await readJson<{ date: string; activityId: string }>(c);
+  if (typeof body.activityId !== "string") return c.json({ error: "Unknown activity" }, 400);
+  const date = await checkLoggable(c, body.date);
+  if (date instanceof Response) return date;
+  await c.env.DB.prepare(
+    `DELETE FROM personal_entries WHERE id = (
+       SELECT id FROM personal_entries WHERE user_id = ? AND activity_id = ? AND date = ? ORDER BY created_at DESC LIMIT 1)`,
+  )
+    .bind(userId, body.activityId, date)
+    .run();
   return c.json(await meState(c.env, userId));
 });
 
@@ -1105,6 +1197,22 @@ async function weeklyFacts(env: Env, user: SummaryUser, weekStart: string, at: D
           of: standings.length,
         },
       }),
+    );
+  }
+  // Personal flags belong to no league: they go on the first section, so the email mentions them once.
+  if (sections.length) {
+    const [activitiesRes, logsRes] = await env.DB.batch([
+      env.DB.prepare("SELECT id, label, flag FROM personal_activities WHERE user_id = ? ORDER BY created_at").bind(user.id),
+      env.DB.prepare("SELECT activity_id, date FROM personal_entries WHERE user_id = ? AND date >= ? AND date <= ?").bind(
+        user.id,
+        addDays(weekStart, -7),
+        weekEnd,
+      ),
+    ]);
+    sections[0].personal = personalWeek(
+      activitiesRes.results as unknown as { id: string; label: string; flag: PersonalFlag }[],
+      logsRes.results as unknown as { activity_id: string; date: string }[],
+      weekStart,
     );
   }
   return sections;

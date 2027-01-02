@@ -5,7 +5,7 @@ import { Link } from "../router";
 const OPERATOR = "Simplah Software";
 const OPERATOR_URL = "https://simplah.com";
 const CONTACT_EMAIL = "privacy@quittah.com";
-const EFFECTIVE_DATE = "December 31, 2026";
+const EFFECTIVE_DATE = "January 2, 2027";
 const MIN_AGE = 21;
 
 function Mail() {
@@ -75,6 +75,11 @@ export function PrivacyPage() {
           only that you logged the activity and when, never amounts, substances, medication names, partners, or notes.
         </li>
         <li>
+          <strong>Personal activities</strong>: the names you give your own personal activities, whether each is a
+          green or red flag, and the date of each time you log one. They aren’t scored, and only you can see them:
+          never other players or commissioners.
+        </li>
+        <li>
           <strong>Logged days</strong>: which days you’ve logged at least one activity for, used to decide whether to send a reminder.
         </li>
         <li>
@@ -114,8 +119,9 @@ export function PrivacyPage() {
         </li>
         <li>
           To email you a weekly summary on Monday morning: a short recap of your last week, written by AI from your
-          activity counts and points. To write it, those counts and points (not your name, email address, or league
-          names) are processed by Cloudflare’s Workers AI service, which doesn’t keep them after writing the summary or use them to train AI models. Summaries are on
+          activity counts and points. If you have personal activities, it also says how many times you logged
+          green and red flags, and the email lists them by name (only you get it). To write it, those counts and
+          points (not your name, email address, league names, or the names of custom or personal activities) are processed by Cloudflare’s Workers AI service, which doesn’t keep them after writing the summary or use them to train AI models. Summaries are on
           by default and go to every player who was signed up that week.
         </li>
         <li>To keep the service secure, prevent abuse, and fix problems.</li>

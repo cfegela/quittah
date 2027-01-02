@@ -1,3 +1,4 @@
+import type { PersonalActivity, PersonalFlag } from "../shared/personal";
 import type { CustomActivity, CustomActivityInput } from "../shared/custom";
 import type { ActivityType } from "../shared/rules";
 import type { DaySummary, WeekSummary } from "../shared/week";
@@ -22,6 +23,8 @@ export interface Me {
   day: { today: DaySummary; yesterday: DaySummary };
   /** Built-in activities at least one of your leagues counts (all of them if you're in no league). */
   activities: ActivityType[];
+  /** Your personal activities (unscored, seen only by you), with what you logged today and yesterday. */
+  personal: (PersonalActivity & { counts: { today: number; yesterday: number } })[];
   leagues: {
     id: string;
     name: string;
@@ -123,6 +126,12 @@ export const api = {
   /** Log one. It counts in every league you're in that counts it. */
   addEntry: (date: string, type: string) => request<Me>("POST", "/entries", { date, type }),
   removeEntry: (date: string, type: string) => request<Me>("POST", "/entries/remove", { date, type }),
+  addPersonal: (label: string, flag: PersonalFlag) => request<Me>("POST", "/personal-activities", { label, flag }),
+  editPersonal: (id: string, label: string, flag: PersonalFlag) =>
+    request<Me>("PUT", `/personal-activities/${encodeURIComponent(id)}`, { label, flag }),
+  deletePersonal: (id: string) => request<Me>("DELETE", `/personal-activities/${encodeURIComponent(id)}`),
+  logPersonal: (date: string, activityId: string) => request<Me>("POST", "/personal-entries", { date, activityId }),
+  unlogPersonal: (date: string, activityId: string) => request<Me>("POST", "/personal-entries/remove", { date, activityId }),
   /** A league's message board, newest first. Reading it marks it read. */
   /**
    * `before` ("<createdAt>:<id>" of the oldest post shown) loads the page before it; `from` (the same) reloads

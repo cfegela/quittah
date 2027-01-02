@@ -552,6 +552,9 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .message.mine .message-name { color: var(--gold); }
 .message-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
 .message-actions { display: flex; gap: 12px; margin-top: 4px; }
+/* Edit on a personal activity's row: small and quiet, like the board's controls. */
+.activity-edit { font-size: inherit; font-weight: 600; color: var(--muted); text-decoration: none; }
+@media (hover: hover) { .activity-edit:hover { text-decoration: underline; } }
 .danger-link { color: var(--bad); }
 /* Quiet, small text controls so they don't compete with the posts. */
 .message-actions .link-button { font-size: 0.72rem; font-weight: 600; color: var(--muted); text-decoration: none; opacity: 0.75; }

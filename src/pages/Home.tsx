@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { categoryOf, customPoints, describeCustom } from "../../shared/custom";
 import { ActivityIcon } from "../ActivityIcon";
 import { Flag } from "../Flag";
+import { FLAG_CHOICES, PERSONAL_LIMITS, type PersonalFlag } from "../../shared/personal";
 import { ACTIVITIES, ACTIVITY_GROUPS, pointsFor } from "../../shared/rules";
 import { addDays, type DaySummary } from "../../shared/week";
 import { api, type Me } from "../api";
@@ -71,6 +72,8 @@ function DayLog({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
   const counted = new Set(me.activities);
   const shown = ACTIVITIES.filter((a) => counted.has(a.type));
   const [collapsed, toggleSection] = useCollapsedSections();
+  // The personal activity being added ("new") or edited, if the modal is open.
+  const [editingPersonal, setEditingPersonal] = useState<Me["personal"][number] | "new" | null>(null);
 
   async function run(fn: () => Promise<Me>) {
     setBusy(true);
@@ -174,6 +177,42 @@ function DayLog({ me, setMe }: { me: Me; setMe: (m: Me) => void }) {
             </section>
           ))}
 
+        {/* Yours alone: not scored, and no league sees them. */}
+        <section className="activity-group personal" aria-label="Personal activities">
+          <GroupLabel id="group-personal" label="Personal" open={!collapsed.has("personal")} onToggle={() => toggleSection("personal")} />
+          <div id="group-personal" hidden={collapsed.has("personal")}>
+            {me.personal.length > 0 && (
+              <ul className="activities">
+                {me.personal.map((a) => (
+                  <ActivityRow
+                    key={a.id}
+                    emoji={<Flag personal={a.flag} />}
+                    label={a.label}
+                    rule="Not scored"
+                    unit="time"
+                    dailyMax={null}
+                    count={a.counts[onYesterday ? "yesterday" : "today"]}
+                    next={a.flag === "green" ? 1 : -1}
+                    hint="not scored"
+                    busy={busy}
+                    onAdd={() => run(() => api.logPersonal(date, a.id))}
+                    onRemove={() => run(() => api.unlogPersonal(date, a.id))}
+                    onEdit={() => setEditingPersonal(a)}
+                  />
+                ))}
+              </ul>
+            )}
+            {me.personal.length < PERSONAL_LIMITS.perPlayer && (
+              <button className="link-button add-custom" onClick={() => setEditingPersonal("new")}>
+                + Add Personal Activity
+              </button>
+            )}
+          </div>
+        </section>
+        {editingPersonal && (
+          <PersonalModal activity={editingPersonal === "new" ? null : editingPersonal} setMe={setMe} onClose={() => setEditingPersonal(null)} />
+        )}
+
         {error && <p className="error">{error}</p>}
 
         <div className="checkin">
@@ -201,15 +240,30 @@ function ActivityRow(props: {
   busy: boolean;
   onAdd: () => void;
   onRemove: () => void;
+  /** What the + button says instead of its points (for activities that aren't scored). */
+  hint?: string;
+  /** Shows an Edit control (for your personal activities). */
+  onEdit?: () => void;
 }) {
   const { emoji, label, rule, unit, dailyMax, count, next, busy } = props;
   const atMax = dailyMax !== null && count >= dailyMax;
+  const effect = props.hint ?? `${formatPoints(next)} points`;
   return (
     <li className="activity">
       <span className="activity-tile" aria-hidden="true">{emoji}</span>
       <div className="activity-text">
         <div className="activity-label">{label}</div>
-        <div className="activity-rule">{rule}</div>
+        <div className="activity-rule">
+          {rule}
+          {props.onEdit && (
+            <>
+              {" · "}
+              <button className="link-button activity-edit" onClick={props.onEdit} aria-label={`Edit ${label}`}>
+                Edit
+              </button>
+            </>
+          )}
+        </div>
       </div>
       <div className="counter">
         <button className="round" aria-label={`Remove one ${unit}`} disabled={busy || count === 0} onClick={props.onRemove}>
@@ -221,8 +275,8 @@ function ActivityRow(props: {
         </span>
         <button
           className={`round add ${next < 0 ? "costs" : "earns"}`}
-          aria-label={`Log one ${unit} (${formatPoints(next)})`}
-          title={atMax ? "Daily limit reached" : `${formatPoints(next)} points`}
+          aria-label={`Log one ${unit} (${props.hint ?? formatPoints(next)})`}
+          title={atMax ? "Daily limit reached" : effect}
           disabled={busy || atMax}
           onClick={props.onAdd}
         >
@@ -405,6 +459,90 @@ function CreateLeagueModal({ onClose, setMe }: { onClose: () => void; setMe: (m:
           </button>
           <button className="btn" disabled={saving || !name.trim()}>
             {saving ? "Creating…" : "Create league"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+/** Add or edit a personal activity: a name and a green or red flag. Editing also offers Delete. */
+function PersonalModal({
+  activity,
+  setMe,
+  onClose,
+}: {
+  activity: Me["personal"][number] | null;
+  setMe: (m: Me) => void;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [label, setLabel] = useState(activity?.label ?? "");
+  const [flag, setFlag] = useState<PersonalFlag>(activity?.flag ?? "green");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  async function act(fn: () => Promise<Me>) {
+    setSaving(true);
+    setError(null);
+    try {
+      setMe(await fn());
+      dialog.current?.close();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSaving(false);
+    }
+  }
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    const name = label.trim();
+    if (!name) return;
+    void act(() => (activity ? api.editPersonal(activity.id, name, flag) : api.addPersonal(name, flag)));
+  }
+
+  function remove() {
+    if (!activity || !confirm(`Delete ${activity.label}? What you've logged for it goes too.`)) return;
+    void act(() => api.deletePersonal(activity.id));
+  }
+
+  return (
+    <dialog ref={dialog} className="modal" onClose={onClose} onCancel={onClose}>
+      <form className="modal-body" onSubmit={save}>
+        <h2>{activity ? "Edit Personal Activity" : "Add Personal Activity"}</h2>
+        <p className="muted small">Just for you: it isn't scored, and no one else sees it.</p>
+        <label className="field">
+          <span>Name</span>
+          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={PERSONAL_LIMITS.label} autoFocus />
+        </label>
+        <fieldset className="choice-group">
+          <legend>Flag</legend>
+          {FLAG_CHOICES.map((o) => (
+            <label key={o.value} className={`choice ${o.value === "green" ? "positive" : "negative"} ${flag === o.value ? "on" : ""}`}>
+              <input type="radio" name="flag" value={o.value} checked={flag === o.value} onChange={() => setFlag(o.value)} />
+              <span className="choice-text">
+                <span className="choice-label">{o.label}</span>
+                <span className="choice-hint">{o.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {error && <p className="error">{error}</p>}
+        <div className="modal-actions">
+          {activity && (
+            <button type="button" className="btn btn-ghost danger" disabled={saving} onClick={remove}>
+              Delete
+            </button>
+          )}
+          <button type="button" className="btn btn-ghost" onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+          <button className="btn" disabled={saving || !label.trim()}>
+            {saving ? "Saving…" : activity ? "Save" : "Add"}
           </button>
         </div>
       </form>

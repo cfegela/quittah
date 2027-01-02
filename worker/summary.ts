@@ -1,5 +1,6 @@
 import { ACTIVITY_BY_TYPE, ACTIVITY_GROUPS, WEEKLY_START_POINTS, isActivityType, pointsFor, type ActivityType } from "../shared/rules";
 import { customPoints, type CustomActivity } from "../shared/custom";
+import type { PersonalFlag } from "../shared/personal";
 import { addDays, summarizeWeek, type PlayerData } from "../shared/week";
 import type { Env } from "./env";
 import type { LocalClock } from "./reminders";
@@ -34,6 +35,45 @@ export interface WeekFacts {
   leagueActivities: { label: string; count: number; points: number }[];
   /** The league as of the week's last day: the season the player was in, their score in it, and their rank. */
   league: LeagueStanding;
+  /** The player's personal flags, on one section only (they belong to no league), so the recap mentions them once. */
+  personal?: PersonalWeek | null;
+}
+
+/** A player's personal (unscored) activities over the week: counts by flag, and by activity for the email. */
+export interface PersonalWeek {
+  green: { count: number; previous: number };
+  red: { count: number; previous: number };
+  /** By name, for the player's own email. Names never go to the model. */
+  activities: { label: string; flag: PersonalFlag; count: number }[];
+}
+
+/** The week's personal logs, or null if there were none this week or the week before. */
+export function personalWeek(
+  activities: readonly { id: string; label: string; flag: PersonalFlag }[],
+  logs: readonly { activity_id: string; date: string }[],
+  weekStart: string,
+): PersonalWeek | null {
+  const weekEnd = addDays(weekStart, 6);
+  const prevStart = addDays(weekStart, -7);
+  const byId = new Map(activities.map((a) => [a.id, a] as const));
+  const result: PersonalWeek = { green: { count: 0, previous: 0 }, red: { count: 0, previous: 0 }, activities: [] };
+  const counts = new Map<string, number>();
+  for (const e of logs) {
+    const a = byId.get(e.activity_id);
+    if (!a) continue;
+    if (e.date >= weekStart && e.date <= weekEnd) {
+      result[a.flag].count++;
+      counts.set(a.id, (counts.get(a.id) ?? 0) + 1);
+    } else if (e.date >= prevStart && e.date < weekStart) {
+      result[a.flag].previous++;
+    }
+  }
+  if (result.green.count + result.red.count + result.green.previous + result.red.previous === 0) return null;
+  result.activities = activities
+    .filter((a) => counts.has(a.id))
+    .map((a) => ({ label: a.label, flag: a.flag, count: counts.get(a.id)! }))
+    .sort((a, b) => (a.flag === b.flag ? b.count - a.count : a.flag === "green" ? -1 : 1));
+  return result;
 }
 
 export interface LeagueStanding {
@@ -109,6 +149,7 @@ const INSTRUCTIONS = `You write the weekly recap email for Quittah, a harm reduc
 - "In Moderation" activities (red wine, THC) earn points for the first one of a day and cost points for each one after.
 - "Do More" activities (exercise, sleep, reading, hobbies, chores, healthcare, salads, intimacy) earn points.
 Everyone also gets 500 points every Monday; that bonus isn't part of the activity points below.
+Some weeks also include the player's personal flags: private activities they track for themselves, not scored. Green flags are things they want to do more; red flags are things they want to avoid, so fewer red flags than the week before is a win. If they're given, mention them briefly, in one sentence, and never call them points.
 
 Write a short, warm recap of the player's week from the facts given, in the second person.
 - About 100 to 150 words, in two short paragraphs, then one line that starts with "This week, try:" and gives one small, concrete suggestion.
@@ -143,6 +184,13 @@ export function factsPrompt(f: WeekFacts): string {
     const n = f.leagueActivities.reduce((sum, a) => sum + a.count, 0);
     const pts = f.leagueActivities.reduce((sum, a) => sum + a.points, 0);
     lines.push(`League-only activities (names not shared): logged ${n} times, ${signed(pts)} points in total.`);
+  }
+  if (f.personal) {
+    // Only counts by flag color: the names are the player's own.
+    const p = f.personal;
+    lines.push(
+      `Personal flags (not scored, names not shared): green flags logged ${p.green.count} times (${p.green.previous} the week before); red flags logged ${p.red.count} times (${p.red.previous} the week before).`,
+    );
   }
   return lines.join("\n");
 }
@@ -212,7 +260,9 @@ export function fallbackSummary(f: WeekFacts): string {
           : " The same as the week before.";
   const top = f.activities.filter((a) => a.points > 0).slice(0, 2).map((a) => a.label.toLowerCase());
   const best = top.length ? ` Your biggest wins came from ${top.join(" and ")}.` : "";
-  return `You logged ${f.daysLogged} of 7 days and earned ${f.points >= 0 ? "" : "a net "}${f.points} activity points.${trend}${best}\n\nThis week, try: log every day, even the quiet ones.`;
+  const p = f.personal;
+  const flags = p ? ` On your personal flags: ${p.green.count} green and ${p.red.count} red.` : "";
+  return `You logged ${f.daysLogged} of 7 days and earned ${f.points >= 0 ? "" : "a net "}${f.points} activity points.${trend}${best}${flags}\n\nThis week, try: log every day, even the quiet ones.`;
 }
 
 function escapeHtml(s: string): string {
@@ -262,13 +312,24 @@ export function summaryEmail(user: { name: string; email: string; unsubscribe_to
     ];
     return { title, paragraphs, stats };
   });
+  // Personal flags, once, after the leagues: just the counts, by activity.
+  const personal = sections.find((x) => x.facts.personal)?.facts.personal;
+  if (personal && personal.activities.length) {
+    parts.push({
+      title: "Personal Flags",
+      paragraphs: [],
+      stats: personal.activities.map(
+        (a) => [`${a.label} (${a.flag} flag)`, `${a.count} time${a.count === 1 ? "" : "s"}`] as [string, string],
+      ),
+    });
+  }
 
   const text = `Hi ${first},
 
 Here's your week, ${range}.
 
 ${parts
-  .map((p) => `${p.title.toUpperCase()}\n\n${p.paragraphs.join("\n\n")}\n\n${p.stats.map(([k, v]) => `${k}: ${v}`).join("\n")}`)
+  .map((p) => [p.title.toUpperCase(), ...p.paragraphs, p.stats.map(([k, v]) => `${k}: ${v}`).join("\n")].join("\n\n"))
   .join("\n\n")}
 
 Open Quittah: ${SITE}/

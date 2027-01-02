@@ -91,6 +91,13 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 - Each custom activity has a checkbox on the Scoring card, like the built-in ones. Turning one off works the same way: it stops counting from this week on, past weeks keep the rules they had, and it's stored with the other rule changes as `custom:<id>` in `league_rule_changes.disabled`. Home hides a custom activity that's turned off.
 - Deleting a custom activity removes it from Home and stops new logs. Entries already logged keep counting, so past standings don't change. Custom activities live in `league_activities`; their entries use the type `custom:<id>` (`shared/custom.ts`).
 
+## Personal activities
+
+- Players can add up to 20 personal activities of their own on Home ("+ Add Personal Activity" in the Personal section, after the league sections): a name (up to 40 characters) and a green flag (something to do more) or a red flag (something to avoid). Each row's Edit opens the same modal, with Delete.
+- They aren't scored: no league sees them, the day's points ignore them, and logging one doesn't count as logging the day. Any number a day, on the days you can log anything else (today, and yesterday until midnight tonight). Only the player sees them.
+- The weekly summary mentions them once (on the first league's section): the model gets only counts by flag color, this week and the week before, and the email lists them by name under **Personal Flags**.
+- Storage: `personal_activities` and `personal_entries` (apart from `entries`, so scoring never sees them; deleting an activity deletes its logs) (`shared/personal.ts`).
+
 ## Message boards
 
 - Each league has a message board (menu → **Messages**): a flat, text-only feed like a messaging app (oldest at the top, newest at the bottom, the compose box docked to the bottom of the screen), up to 500 characters a post, visible only to the league's members. With more than one league, chips at the top switch boards.
@@ -123,7 +130,7 @@ To test locally, trigger the cron with `curl -X POST -H 'Content-Type: applicati
 
 On Monday between 10am and 12:30pm in each player's timezone, the same cron sends last week's summary (`worker/summary.ts`): one email with a section per league, each with its own short AI-written recap of the week scored under that league's rules, the week's activity points, the week before, days logged, and the player's season score and rank.
 
-- Written by Workers AI (`@cf/openai/gpt-oss-120b`, the `AI` binding). The model sees only activity counts and points: never names, email addresses, league names, or custom activity names. If the AI call fails, the email carries a plain recap built from the numbers instead.
+- Written by Workers AI (`@cf/openai/gpt-oss-120b`, the `AI` binding). The model sees only activity counts and points (and counts of personal green and red flags): never names, email addresses, league names, or custom or personal activity names. If the AI call fails, the email carries a plain recap built from the numbers instead.
 - Goes to every player with weekly summaries on (the default) who had signed up by the end of that week, including weeks with nothing logged. `reminder_log` (kind `weekly`, date = the week's Monday) makes it go out once.
 - Has its own unsubscribe link (`/email/unsubscribe-summary`), separate from daily reminders. Players can toggle it in Settings.
 - Settings also has "Send me last week's summary now", which emails the signed-in player their summary right away (at most once every 2 minutes), for previewing it.
@@ -132,7 +139,7 @@ On Monday between 10am and 12:30pm in each player's timezone, the same cron send
 ## Security
 
 - Every response carries `X-Frame-Options: DENY`, `nosniff`, a `Referrer-Policy` and a `Permissions-Policy`; production adds a Content-Security-Policy (only the site's own scripts, fonts and images; `frame-ancestors 'none'`) and HSTS. Cloudflare Web Analytics is off for the zone, which the CSP would block anyway.
-- Rate limits (Workers rate-limit bindings): sign-in 20 a minute per IP; API writes 120 a minute per player; creating leagues or custom activities and joining leagues 10 a minute per player. Weekly summary previews: 3 a day.
+- Rate limits (Workers rate-limit bindings): sign-in 20 a minute per IP; API writes 120 a minute per player; creating leagues, custom or personal activities, or posts, and joining leagues, 10 a minute per player. Weekly summary previews: 3 a day.
 - A player can change their timezone once a week (after the first time), so a switch can't reopen closed days.
 - The cron deletes expired sessions and any past their 2am sign-out.
 
