@@ -38,7 +38,7 @@ The rules live in `shared/rules.ts` and `shared/week.ts`. The worker and the UI 
 - **Cloudflare Workers** with [Hono](https://hono.dev) for the API (`worker/`), plus static assets for the React SPA (`src/`).
 - **D1** for users, sessions, entries, check-ins and leagues (`migrations/`). Scores are computed from the entry log on read, so rule changes apply consistently and no stored totals can drift.
 - **Durable Objects**: one `LeagueRoom` per league holds the leaderboard WebSockets (hibernatable) and tells clients to refetch whenever a member logs something. Clients also refetch every 5 minutes and when the tab regains focus, as a safety net.
-- **Google sign-in** via OAuth 2.0 / OpenID Connect, with HttpOnly session cookies (SHA-256-hashed tokens in D1). Players are signed out every night at 2am in their own timezone (an open app checks in just after and shows the sign-in page). Signing in sends `Clear-Site-Data: "cache"`, so each sign-in loads the latest version of the app.
+- **Google sign-in** via OAuth 2.0 / OpenID Connect, with HttpOnly session cookies (SHA-256-hashed tokens in D1). Players are signed out every night at 2am in their own timezone (an open app checks in just after and shows the sign-in page). The app page is revalidated on every load and its scripts are content-hashed, so each visit loads the latest version (sign-in doesn't send `Clear-Site-Data`, which can stall the browser for a long time while it clears its cache).
 - Built and deployed with the [`cf` CLI](https://developers.cloudflare.com/cf/) and the Cloudflare Vite plugin. Configuration is in `cloudflare.config.ts`.
 
 ## Local development

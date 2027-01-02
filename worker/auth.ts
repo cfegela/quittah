@@ -60,11 +60,11 @@ export async function deleteStaleSessions(env: Env, at = Date.now()): Promise<vo
 }
 
 /**
- * Finish signing in: send the player on, telling the browser to drop its cached copy of the app first
- * so they always land on the latest version.
+ * Finish signing in: send the player on. The page itself is revalidated on every load and its scripts have
+ * content-hashed names, so they land on the latest version. (Not Clear-Site-Data: clearing the cache can stall
+ * the browser on this redirect for a long time.)
  */
 function signedInRedirect(c: Context<AppEnv>, path: string) {
-  c.header("Clear-Site-Data", '"cache"');
   c.header("Cache-Control", "no-store");
   return c.redirect(path);
 }
@@ -156,8 +156,10 @@ authRoutes.get("/callback", async (c) => {
     return c.text("Sign-in expired. Please try again.", 400);
   }
 
+  // Give up on a slow reply rather than leave the player on a blank page.
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       code,
@@ -166,8 +168,8 @@ authRoutes.get("/callback", async (c) => {
       redirect_uri: `${url.origin}/auth/callback`,
       grant_type: "authorization_code",
     }),
-  });
-  if (!tokenRes.ok) return c.text("Google sign-in failed.", 502);
+  }).catch(() => null);
+  if (!tokenRes?.ok) return c.text("Google sign-in failed. Please try again.", 502);
   const { id_token } = (await tokenRes.json()) as { id_token?: string };
   if (!id_token) return c.text("Google sign-in failed.", 502);
 
