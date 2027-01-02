@@ -224,23 +224,26 @@ function MessageItem({ leagueId, message: m, onChanged }: { leagueId: string; me
             {when(m.createdAt)}
             {m.editedAt && " · edited"}
           </span>
-          {m.mine ? (
-            <button className="icon-button" onClick={() => setEditing(true)} aria-label="Edit message" title="Edit">
-              <PencilIcon />
-            </button>
-          ) : (
-            m.canDelete && (
-              <button
-                className="icon-button danger-icon"
-                disabled={busy}
-                onClick={remove}
-                aria-label={`Delete ${m.name}'s message`}
-                title="Delete"
-              >
-                <TrashIcon />
+          {/* Every post keeps this slot, filled or not, so timestamps line up for everyone. */}
+          <span className="icon-slot">
+            {m.mine ? (
+              <button className="icon-button" onClick={() => setEditing(true)} aria-label="Edit message" title="Edit">
+                <PencilIcon />
               </button>
-            )
-          )}
+            ) : (
+              m.canDelete && (
+                <button
+                  className="icon-button danger-icon"
+                  disabled={busy}
+                  onClick={remove}
+                  aria-label={`Delete ${m.name}'s message`}
+                  title="Delete"
+                >
+                  <TrashIcon />
+                </button>
+              )
+            )}
+          </span>
         </span>
       </div>
       <p className="message-body">{m.body}</p>

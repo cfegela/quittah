@@ -22,6 +22,7 @@ import { formatDay, formatRange } from "../dates";
 import { FitName } from "../FitName";
 import { ActivityIcon } from "../ActivityIcon";
 import { Flag } from "../Flag";
+import { PencilIcon } from "../icons";
 import { Link, navigate } from "../router";
 import { useLiveUpdates } from "../live";
 
@@ -372,21 +373,6 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
   const [error, setError] = useState<string | null>(null);
   // undefined: closed; null: adding a new one; an activity: editing it.
   const [modal, setModal] = useState<CustomActivity | null | undefined>(undefined);
-  const [deleting, setDeleting] = useState<string | null>(null);
-
-  async function removeCustom(a: CustomActivity) {
-    if (!confirm(`Delete "${a.label}"? Players can't log it any more. Points already logged for it still count.`)) return;
-    setDeleting(a.id);
-    setError(null);
-    try {
-      await api.deleteCustomActivity(view.league.id, a.id);
-      await onChanged();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not delete");
-    } finally {
-      setDeleting(null);
-    }
-  }
 
   // Pick up changes made by another commissioner.
   useEffect(() => {
@@ -456,36 +442,35 @@ function ScoringCard({ view, onChanged }: { view: LeagueView; onChanged: () => P
               const last = on && counted.size === 1;
               return (
                 <li key={a.id}>
-                  <div className={`rule-row ${on ? "" : "off"}`}>
-                    <label className="rule-toggle">
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        disabled={saving || last}
-                        title={last ? "A league needs at least one activity" : undefined}
-                        onChange={() => toggle(a.type)}
-                      />
-                      <span className="activity-tile" aria-hidden="true"><Flag category={categoryOf(a)} /></span>
-                      <span className="rule-text">
-                        <span className="activity-label">{a.label}</span>
-                        <span className="activity-rule">{describeCustom(a)}</span>
+                  <label className={`rule-row editable ${on ? "" : "off"}`}>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={saving || last}
+                      title={last ? "A league needs at least one activity" : undefined}
+                      onChange={() => toggle(a.type)}
+                    />
+                    <span className="activity-tile" aria-hidden="true"><Flag category={categoryOf(a)} /></span>
+                    <span className="rule-text">
+                      <span className="activity-label">
+                        {a.label}
+                        <button
+                          type="button"
+                          className="icon-button activity-edit"
+                          aria-label={`Edit ${a.label}`}
+                          title="Edit"
+                          onClick={(e) => {
+                            // Inside the checkbox's label: open the editor without toggling the activity.
+                            e.preventDefault();
+                            setModal(a);
+                          }}
+                        >
+                          <PencilIcon />
+                        </button>
                       </span>
-                    </label>
-                    <button
-                      className="btn btn-ghost btn-small rule-edit"
-                      disabled={deleting !== null}
-                      onClick={() => setModal(a)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="btn btn-ghost btn-small danger rule-delete"
-                      disabled={deleting !== null}
-                      onClick={() => removeCustom(a)}
-                    >
-                      {deleting === a.id ? "…" : "Delete"}
-                    </button>
-                  </div>
+                      <span className="activity-rule">{describeCustom(a)}</span>
+                    </span>
+                  </label>
                 </li>
               );
             })}
@@ -544,6 +529,20 @@ function CustomActivityModal({
     });
   const input = fromChoices(choices);
   const checked = validateCustom(input);
+
+  async function remove() {
+    if (!activity) return;
+    if (!confirm(`Delete "${activity.label}"? Players can't log it any more. Points already logged for it still count.`)) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.deleteCustomActivity(leagueId, activity.id);
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete");
+      setSaving(false);
+    }
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -666,11 +665,16 @@ function CustomActivityModal({
         </p>
         {error && <p className="error">{error}</p>}
         <div className="modal-actions">
+          {activity && (
+            <button type="button" className="btn btn-ghost danger" disabled={saving} onClick={remove}>
+              Delete
+            </button>
+          )}
           <button type="button" className="btn btn-ghost" onClick={() => dialog.current?.close()}>
             Cancel
           </button>
           <button className="btn" disabled={saving || !choices.label.trim()}>
-            {saving ? "Saving…" : activity ? "Save changes" : "Add activity"}
+            {saving ? "Saving…" : activity ? "Save" : "Add activity"}
           </button>
         </div>
       </form>

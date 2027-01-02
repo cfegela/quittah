@@ -89,7 +89,7 @@ To add a schema change later, run `npx cf d1 migrations create`, then apply it w
 - Custom activities show a flag in their type's color: red for Cut back, yellow for In moderation, green for Do more.
 - Players log a league's custom activities on Home, under the league's name. They count only in that league.
 - Each custom activity has a checkbox on the Scoring card, like the built-in ones. Turning one off works the same way: it stops counting from this week on, past weeks keep the rules they had, and it's stored with the other rule changes as `custom:<id>` in `league_rule_changes.disabled`. Home hides a custom activity that's turned off.
-- Deleting a custom activity removes it from Home and stops new logs. Entries already logged keep counting, so past standings don't change. Custom activities live in `league_activities`; their entries use the type `custom:<id>` (`shared/custom.ts`).
+- The pencil beside a custom activity's name opens its editor, which also has Delete. Deleting a custom activity removes it from Home and stops new logs. Entries already logged keep counting, so past standings don't change. Custom activities live in `league_activities`; their entries use the type `custom:<id>` (`shared/custom.ts`).
 
 ## Personal activities
 

@@ -337,7 +337,6 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .rule-list li:first-child .rule-row { border-top: 0; }
 .rule-row.editable { cursor: pointer; }
 /* A custom activity row: the checkbox, flag and text toggle it; Edit and Delete sit to the right. */
-.rule-toggle { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
 .rule-row.off .activity-tile, .rule-row.off .rule-text { opacity: 0.45; }
 .rule-row input { width: 20px; height: 20px; flex: none; accent-color: var(--gold); margin: 0; }
 .rule-row input:disabled { cursor: default; }
@@ -459,8 +458,6 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .season-winner .player-name { font-size: 1.15rem; }
 
 .activity-group.custom .group-label { color: #b9a6ff; }
-.rule-edit { flex: none; margin-left: auto; }
-.rule-delete { flex: none; }
 
 .choice-group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .choice-group legend { font-size: 0.8rem; color: var(--muted); padding: 0; margin-bottom: 6px; }
@@ -548,7 +545,10 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 .message-name { font-weight: 900; overflow-wrap: anywhere; }
 .message.mine .message-name { color: var(--gold); }
 .message-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
-.message-side { display: flex; align-items: center; gap: 2px; flex: none; }
+.message-side { display: flex; align-items: center; gap: 6px; flex: none; }
+/* A fixed-width spot for a post's one icon, kept even when empty. The icon's tap area spills past it. */
+.icon-slot { display: inline-flex; justify-content: flex-end; width: 18px; height: 18px; align-items: center; }
+.icon-slot .icon-button { margin: -6px -6px -6px -6px; }
 /* The pencil beside a personal activity's name. */
 .activity-edit { vertical-align: middle; margin: -8px 0 -6px 2px; }
 /* Edit and delete on a post: small line icons at the right, with a bigger tap area than they look. */
